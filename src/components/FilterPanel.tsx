@@ -2,17 +2,10 @@
 
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DateTimeField } from '@/components/DateTimePicker';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
 import { useAreaPick } from '@/context/AreaPickContext';
@@ -101,11 +94,6 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
     router.push('/photo/pick-area');
   }
 
-  const inputStyle = [
-    styles.input,
-    { backgroundColor: colors.backgroundElement, color: colors.text },
-  ];
-
   return (
     <Modal
       visible={visible}
@@ -177,7 +165,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
               })}
             </View>
 
-            {/* Dátum intervallum – egy későbbi issue-ban natív dátumválasztó lesz helyette */}
+            {/* Dátum intervallum */}
             <ThemedText type="small" themeColor="textSecondary">
               Date range
             </ThemedText>
@@ -186,14 +174,11 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
                 <ThemedText type="small" themeColor="textSecondary">
                   From
                 </ThemedText>
-                <TextInput
-                  style={inputStyle}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.textSecondary}
-                  value={dateFrom ?? ''}
-                  onChangeText={text => setDateRange(text || null, dateTo)}
-                  autoCorrect={false}
-                  autoCapitalize="none"
+                <DateTimeField
+                  value={dateFrom}
+                  onChange={next => setDateRange(next, dateTo)}
+                  mode="date"
+                  placeholder="Any date"
                   accessibilityLabel="Dátum ettől"
                 />
               </View>
@@ -201,14 +186,11 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
                 <ThemedText type="small" themeColor="textSecondary">
                   To
                 </ThemedText>
-                <TextInput
-                  style={inputStyle}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.textSecondary}
-                  value={dateTo ?? ''}
-                  onChangeText={text => setDateRange(dateFrom, text || null)}
-                  autoCorrect={false}
-                  autoCapitalize="none"
+                <DateTimeField
+                  value={dateTo}
+                  onChange={next => setDateRange(dateFrom, next)}
+                  mode="date"
+                  placeholder="Any date"
                   accessibilityLabel="Dátum eddig"
                 />
               </View>
@@ -417,12 +399,6 @@ const styles = StyleSheet.create({
   dateField: {
     flex: 1,
     gap: Spacing.one,
-  },
-  input: {
-    height: 36,
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.two,
-    fontSize: 14,
   },
   pressed: {
     opacity: 0.7,

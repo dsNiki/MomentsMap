@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DateTimeField } from '@/components/DateTimePicker';
 import { Coordinate } from '@/components/LocationPicker';
 import { PhotoPickerSheet } from '@/components/PhotoPickerSheet';
 import { TagInput } from '@/components/TagInput';
@@ -70,7 +71,6 @@ export default function AddPhotoScreen() {
     { backgroundColor: colors.backgroundElement, color: colors.text },
   ];
 
- 
   function goBackToMain() {
     if (router.canGoBack()) {
       router.back();
@@ -78,7 +78,6 @@ export default function AddPhotoScreen() {
       router.replace('/map');
     }
   }
-
 
   function notifySaved() {
     if (Platform.OS === 'android') {
@@ -300,12 +299,11 @@ export default function AddPhotoScreen() {
           <ThemedText type="small" themeColor="textSecondary" style={styles.fieldLabel}>
             Time
           </ThemedText>
-          <TextInput
-            style={inputStyle}
-            placeholder="YYYY-MM-DDTHH:MM:SS"
-            placeholderTextColor={colors.textSecondary}
-            value={time}
-            onChangeText={setTime}
+          <DateTimeField
+            value={time || null}
+            onChange={v => setTime(v ?? '')}
+            mode="datetime"
+            placeholder="Pick a time"
             accessibilityLabel="Készítés ideje"
           />
         </ScrollView>
