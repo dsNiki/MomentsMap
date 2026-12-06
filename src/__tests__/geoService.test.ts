@@ -7,6 +7,9 @@ import {
   filterByRadius,
   haversineDistance,
   isPointInPolygon,
+  routeCoordinates,
+  routeLengthMeters,
+  spanMeters,
 } from '@/services/geoService';
 
 let nextId = 1;
@@ -234,6 +237,168 @@ describe('geoService', () => {
       filterByPolygon(photos, SQUARE);
 
       expect(photos).toEqual(snapshot);
+    });
+  });
+
+  describe('routeCoordinates', () => {
+    it('created_at szerint rendez, nem a tömbbeli sorrend szerint', () => {
+      const photos = [
+        makePhoto({ latitude: 3, longitude: 3, created_at: '2024-03-01T00:00:00Z' }),
+        makePhoto({ latitude: 1, longitude: 1, created_at: '2024-01-01T00:00:00Z' }),
+        makePhoto({ latitude: 2, longitude: 2, created_at: '2024-02-01T00:00:00Z' }),
+      ];
+
+      expect(routeCoordinates(photos)).toEqual([
+        { latitude: 1, longitude: 1 },
+        { latitude: 2, longitude: 2 },
+        { latitude: 3, longitude: 3 },
+      ]);
+    });
+
+    it('a created_at nélküli képeket kizárja', () => {
+      const photos = [
+        makePhoto({ latitude: 1, longitude: 1, created_at: '2024-01-01T00:00:00Z' }),
+        makePhoto({ latitude: 9, longitude: 9, created_at: null }),
+        makePhoto({ latitude: 2, longitude: 2, created_at: '2024-02-01T00:00:00Z' }),
+      ];
+
+      expect(routeCoordinates(photos)).toEqual([
+        { latitude: 1, longitude: 1 },
+        { latitude: 2, longitude: 2 },
+      ]);
+    });
+
+    it('a hiányos koordinátájú képeket kizárja', () => {
+      const photos = [
+        makePhoto({ latitude: 1, longitude: 1, created_at: '2024-01-01T00:00:00Z' }),
+        makePhoto({ latitude: null, longitude: 9, created_at: '2024-01-02T00:00:00Z' }),
+        makePhoto({ latitude: 9, longitude: null, created_at: '2024-01-03T00:00:00Z' }),
+        makePhoto({ latitude: 2, longitude: 2, created_at: '2024-02-01T00:00:00Z' }),
+      ];
+
+      expect(routeCoordinates(photos)).toEqual([
+        { latitude: 1, longitude: 1 },
+        { latitude: 2, longitude: 2 },
+      ]);
+    });
+
+    it('nulla vagy egy megfelelő kép esetén üres eredmény', () => {
+      expect(routeCoordinates([])).toEqual([]);
+      expect(
+        routeCoordinates([
+          makePhoto({ latitude: 1, longitude: 1, created_at: '2024-01-01T00:00:00Z' }),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('az értelmezhetetlen created_at értékű képet kizárja', () => {
+      const photos = [
+        makePhoto({ latitude: 1, longitude: 1, created_at: '2024-01-01T00:00:00Z' }),
+        makePhoto({ latitude: 9, longitude: 9, created_at: 'nem egy dátum' }),
+        makePhoto({ latitude: 2, longitude: 2, created_at: '2024-02-01T00:00:00Z' }),
+      ];
+
+      expect(routeCoordinates(photos)).toEqual([
+        { latitude: 1, longitude: 1 },
+        { latitude: 2, longitude: 2 },
+      ]);
+    });
+
+    it('nem módosítja a bemenetet', () => {
+      const photos = [
+        makePhoto({ latitude: 3, longitude: 3, created_at: '2024-03-01T00:00:00Z' }),
+        makePhoto({ latitude: 1, longitude: 1, created_at: '2024-01-01T00:00:00Z' }),
+        makePhoto({ latitude: 2, longitude: 2, created_at: '2024-02-01T00:00:00Z' }),
+      ];
+      const before = ids(photos);
+
+      routeCoordinates(photos);
+
+      expect(ids(photos)).toEqual(before);
+    });
+  });
+
+  describe('routeLengthMeters', () => {
+    it('üres listára nulla', () => {
+      expect(routeLengthMeters([])).toBe(0);
+    });
+
+    it('egyetlen pontra nulla', () => {
+      expect(routeLengthMeters([BUDAPEST])).toBe(0);
+    });
+
+    it('két pont esetén a haversine távolsággal egyezik', () => {
+      expect(routeLengthMeters([BUDAPEST, VIENNA])).toBeCloseTo(
+        haversineDistance(BUDAPEST.latitude, BUDAPEST.longitude, VIENNA.latitude, VIENNA.longitude),
+        6,
+      );
+    });
+
+    it('három pont esetén a két szakasz összege', () => {
+      const middle: Coordinate = { latitude: 47.9, longitude: 17.5 };
+      const expected =
+        haversineDistance(
+          BUDAPEST.latitude,
+          BUDAPEST.longitude,
+          middle.latitude,
+          middle.longitude,
+        ) + haversineDistance(middle.latitude, middle.longitude, VIENNA.latitude, VIENNA.longitude);
+
+      expect(routeLengthMeters([BUDAPEST, middle, VIENNA])).toBeCloseTo(expected, 6);
+    });
+
+    it('nem módosítja a bemenetet', () => {
+      const coordinates: Coordinate[] = [BUDAPEST, VIENNA];
+      const snapshot = JSON.parse(JSON.stringify(coordinates));
+
+      routeLengthMeters(coordinates);
+
+      expect(coordinates).toEqual(snapshot);
+    });
+  });
+
+  describe('spanMeters', () => {
+    it('üres listára nulla', () => {
+      expect(spanMeters([])).toBe(0);
+    });
+
+    it('egyetlen pontra nulla', () => {
+      expect(spanMeters([BUDAPEST])).toBe(0);
+    });
+
+    it('két pont esetén a haversine távolsággal egyezik', () => {
+      expect(spanMeters([BUDAPEST, VIENNA])).toBeCloseTo(
+        haversineDistance(
+          Math.min(BUDAPEST.latitude, VIENNA.latitude),
+          Math.min(BUDAPEST.longitude, VIENNA.longitude),
+          Math.max(BUDAPEST.latitude, VIENNA.latitude),
+          Math.max(BUDAPEST.longitude, VIENNA.longitude),
+        ),
+        6,
+      );
+    });
+
+    it('a befoglaló téglalap átlóját adja, nem az első–utolsó távolságot', () => {
+      // Az első és az utolsó pont egybeesik, a kiterjedés mégis a sarkok távolsága
+      const coordinates: Coordinate[] = [
+        { latitude: 47.0, longitude: 19.0 },
+        { latitude: 47.01, longitude: 19.02 },
+        { latitude: 47.0, longitude: 19.0 },
+      ];
+
+      const expected = haversineDistance(47.0, 19.0, 47.01, 19.02);
+
+      expect(spanMeters(coordinates)).toBeCloseTo(expected, 6);
+      expect(spanMeters(coordinates)).toBeGreaterThan(0);
+    });
+
+    it('nem módosítja a bemenetet', () => {
+      const coordinates: Coordinate[] = [BUDAPEST, VIENNA];
+      const snapshot = JSON.parse(JSON.stringify(coordinates));
+
+      spanMeters(coordinates);
+
+      expect(coordinates).toEqual(snapshot);
     });
   });
 });

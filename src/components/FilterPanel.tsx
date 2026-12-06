@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DateTimeField } from '@/components/DateTimePicker';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 import { useAreaPick } from '@/context/AreaPickContext';
 import { useLocationPick } from '@/context/LocationPickContext';
 import { getAllCategories } from '@/db/categoryRepository';
@@ -27,6 +28,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
   const insets = useSafeAreaInsets();
+  const { accent } = useAccent();
 
   const {
     categoryId,
@@ -122,11 +124,11 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
 
           <View style={styles.header}>
             <ThemedText type="default" themeColor="textSecondary">
-              Filters
+              Szűrők
             </ThemedText>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Bezárás">
-              <ThemedText type="default" style={styles.closeButton}>
-                ✕ Close
+              <ThemedText type="default" style={{ color: accent }}>
+                ✕ Bezárás
               </ThemedText>
             </Pressable>
           </View>
@@ -137,7 +139,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
           >
             {/* Kategória szűrő – chipek */}
             <ThemedText type="small" themeColor="textSecondary">
-              Category
+              Kategória
             </ThemedText>
             <View style={styles.chipRow}>
               {categories.map(category => {
@@ -151,6 +153,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
                         backgroundColor: selected
                           ? colors.backgroundSelected
                           : colors.backgroundElement,
+                        borderColor: accent,
                       },
                       pressed && styles.pressed,
                     ]}
@@ -159,6 +162,9 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
                     accessibilityLabel={category.name}
                     accessibilityState={{ selected }}
                   >
+                    {category.color !== null && (
+                      <View style={[styles.categoryDot, { backgroundColor: category.color }]} />
+                    )}
                     <ThemedText type="small">{category.name}</ThemedText>
                   </Pressable>
                 );
@@ -167,30 +173,30 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
 
             {/* Dátum intervallum */}
             <ThemedText type="small" themeColor="textSecondary">
-              Date range
+              Dátum
             </ThemedText>
             <View style={styles.dateRow}>
               <View style={styles.dateField}>
                 <ThemedText type="small" themeColor="textSecondary">
-                  From
+                  Ettől
                 </ThemedText>
                 <DateTimeField
                   value={dateFrom}
                   onChange={next => setDateRange(next, dateTo)}
                   mode="date"
-                  placeholder="Any date"
+                  placeholder="Bármikor"
                   accessibilityLabel="Dátum ettől"
                 />
               </View>
               <View style={styles.dateField}>
                 <ThemedText type="small" themeColor="textSecondary">
-                  To
+                  Eddig
                 </ThemedText>
                 <DateTimeField
                   value={dateTo}
                   onChange={next => setDateRange(dateFrom, next)}
                   mode="date"
-                  placeholder="Any date"
+                  placeholder="Bármikor"
                   accessibilityLabel="Dátum eddig"
                 />
               </View>
@@ -198,7 +204,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
 
             {/* Helyszín – középpont a térképes pontválasztóval, rádiusz chipekkel */}
             <ThemedText type="small" themeColor="textSecondary">
-              Location
+              Helyszín
             </ThemedText>
 
             {radiusCenter ? (
@@ -207,7 +213,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
               </ThemedText>
             ) : (
               <ThemedText type="small" themeColor="textSecondary">
-                No center selected yet
+                Nincs kijelölt középpont
               </ThemedText>
             )}
 
@@ -216,8 +222,8 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
               accessibilityRole="button"
               accessibilityLabel="Középpont kijelölése térképen"
             >
-              <ThemedText type="small" style={styles.pickOnMapLabel}>
-                Pick center on map
+              <ThemedText type="small" style={[styles.pickOnMapLabel, { color: accent }]}>
+                Középpont kijelölése a térképen
               </ThemedText>
             </Pressable>
 
@@ -233,6 +239,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
                         backgroundColor: selected
                           ? colors.backgroundSelected
                           : colors.backgroundElement,
+                        borderColor: accent,
                       },
                       pressed && styles.pressed,
                     ]}
@@ -253,22 +260,22 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
                 accessibilityRole="button"
                 accessibilityLabel="Helyszűrő törlése"
               >
-                <ThemedText type="small" style={styles.pickOnMapLabel}>
-                  Clear location
+                <ThemedText type="small" style={[styles.pickOnMapLabel, { color: accent }]}>
+                  Helyszűrő törlése
                 </ThemedText>
               </Pressable>
             )}
 
             {/* Terület – szabadon rajzolt poligon a térképes területválasztóval */}
             <ThemedText type="small" themeColor="textSecondary">
-              Area
+              Terület
             </ThemedText>
 
             {polygon && polygon.length > 0 ? (
-              <ThemedText type="small">Area with {polygon.length} points</ThemedText>
+              <ThemedText type="small">Terület {polygon.length} pontból</ThemedText>
             ) : (
               <ThemedText type="small" themeColor="textSecondary">
-                No area selected yet
+                Nincs kijelölt terület
               </ThemedText>
             )}
 
@@ -277,8 +284,8 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
               accessibilityRole="button"
               accessibilityLabel="Terület kijelölése térképen"
             >
-              <ThemedText type="small" style={styles.pickOnMapLabel}>
-                Select area on map
+              <ThemedText type="small" style={[styles.pickOnMapLabel, { color: accent }]}>
+                Terület kijelölése a térképen
               </ThemedText>
             </Pressable>
 
@@ -288,15 +295,15 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
                 accessibilityRole="button"
                 accessibilityLabel="Területszűrő törlése"
               >
-                <ThemedText type="small" style={styles.pickOnMapLabel}>
-                  Clear area
+                <ThemedText type="small" style={[styles.pickOnMapLabel, { color: accent }]}>
+                  Terület törlése
                 </ThemedText>
               </Pressable>
             )}
 
             {/* Találatok száma */}
             <ThemedText type="small" themeColor="textSecondary">
-              {filteredPhotos.length} photo matches
+              {filteredPhotos.length} találat
             </ThemedText>
           </ScrollView>
 
@@ -305,7 +312,8 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
             <Pressable
               style={({ pressed }) => [
                 styles.bottomButton,
-                { backgroundColor: colors.backgroundElement },
+                styles.bordered,
+                { backgroundColor: colors.backgroundElement, borderColor: accent },
                 !isFiltering && styles.inactive,
                 pressed && styles.pressed,
               ]}
@@ -314,14 +322,14 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
               accessibilityLabel="Szűrők törlése"
             >
               <ThemedText type="small" style={styles.bottomButtonLabel}>
-                Clear filters
+                Szűrők törlése
               </ThemedText>
             </Pressable>
 
             <Pressable
               style={({ pressed }) => [
                 styles.bottomButton,
-                styles.doneButton,
+                { backgroundColor: accent },
                 pressed && styles.pressed,
               ]}
               onPress={onClose}
@@ -329,7 +337,7 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
               accessibilityLabel="Szűrés kész"
             >
               <ThemedText type="small" style={[styles.bottomButtonLabel, styles.doneButtonLabel]}>
-                Done
+                Kész
               </ThemedText>
             </Pressable>
           </View>
@@ -367,9 +375,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.two,
   },
-  closeButton: {
-    color: '#208AEF',
-  },
   scrollContent: {
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.three,
@@ -381,16 +386,24 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.five,
+    borderWidth: 1,
+  },
+  categoryDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   dateRow: {
     flexDirection: 'row',
     gap: Spacing.two,
   },
   pickOnMapLabel: {
-    color: '#208AEF',
     fontWeight: '600',
   },
   dateField: {
@@ -416,8 +429,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  doneButton: {
-    backgroundColor: '#3C3C3E',
+  bordered: {
+    borderWidth: 1,
   },
   bottomButtonLabel: {
     fontWeight: '600',

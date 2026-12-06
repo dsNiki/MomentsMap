@@ -11,7 +11,6 @@ const EARTH_RADIUS_M = 6371000;
 
 const EPSILON = 1e-9;
 
-
 export function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const phi1 = toRadians(lat1);
   const phi2 = toRadians(lat2);
@@ -23,7 +22,6 @@ export function haversineDistance(lat1: number, lon1: number, lat2: number, lon2
 
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
 }
-
 
 export function filterByRadius(photos: Photo[], center: Coordinate, radiusMeters: number): Photo[] {
   return photos.filter(photo => {
@@ -37,7 +35,6 @@ export function filterByRadius(photos: Photo[], center: Coordinate, radiusMeters
     return distance <= radiusMeters;
   });
 }
-
 
 export function isPointInPolygon(point: Coordinate, polygon: Coordinate[]): boolean {
   if (polygon.length < 3) return false;
@@ -64,6 +61,55 @@ export function isPointInPolygon(point: Coordinate, polygon: Coordinate[]): bool
   return inside;
 }
 
+export function routeCoordinates(photos: Photo[]): Coordinate[] {
+  const usable = photos
+    .filter(
+      photo =>
+        photo.latitude !== null &&
+        photo.longitude !== null &&
+        photo.created_at !== null &&
+        !Number.isNaN(Date.parse(photo.created_at)),
+    )
+    .map(photo => ({
+      time: Date.parse(photo.created_at as string),
+      latitude: photo.latitude as number,
+      longitude: photo.longitude as number,
+    }));
+
+  if (usable.length < 2) return [];
+
+  return usable
+    .sort((a, b) => a.time - b.time)
+    .map(({ latitude, longitude }) => ({ latitude, longitude }));
+}
+
+export function routeLengthMeters(coordinates: Coordinate[]): number {
+  if (coordinates.length < 2) return 0;
+
+  let total = 0;
+  for (let i = 1; i < coordinates.length; i++) {
+    const from = coordinates[i - 1];
+    const to = coordinates[i];
+    total += haversineDistance(from.latitude, from.longitude, to.latitude, to.longitude);
+  }
+
+  return total;
+}
+
+/** A pontokat befoglaló téglalap átlója méterben – a pontfelhő kiterjedése */
+export function spanMeters(coordinates: Coordinate[]): number {
+  if (coordinates.length < 2) return 0;
+
+  const latitudes = coordinates.map(item => item.latitude);
+  const longitudes = coordinates.map(item => item.longitude);
+
+  return haversineDistance(
+    Math.min(...latitudes),
+    Math.min(...longitudes),
+    Math.max(...latitudes),
+    Math.max(...longitudes),
+  );
+}
 
 export function filterByPolygon(photos: Photo[], polygon: Coordinate[]): Photo[] {
   if (polygon.length < 3) return [];
@@ -73,7 +119,6 @@ export function filterByPolygon(photos: Photo[], polygon: Coordinate[]): Photo[]
     return isPointInPolygon({ latitude: photo.latitude, longitude: photo.longitude }, polygon);
   });
 }
-
 
 function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180;

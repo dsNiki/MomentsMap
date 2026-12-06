@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +21,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ViewToggle } from '@/components/ViewToggle';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 import { useFilters } from '@/hooks/useFilters';
 
 const COLUMNS = 3;
@@ -30,6 +32,7 @@ export default function ListScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
   const { width } = useWindowDimensions();
+  const { accent } = useAccent();
 
   const { filteredPhotos, loading, failed, query, setQuery, isFiltering, clearFilters } =
     useFilters();
@@ -52,9 +55,13 @@ export default function ListScreen() {
           <TextInput
             style={[
               styles.searchBar,
-              { backgroundColor: colors.backgroundElement, color: colors.text },
+              {
+                backgroundColor: colors.backgroundElement,
+                color: colors.text,
+                borderColor: accent,
+              },
             ]}
-            placeholder="Search..."
+            placeholder="Keresés..."
             placeholderTextColor={colors.textSecondary}
             accessibilityLabel="Keresés"
             value={query}
@@ -63,12 +70,24 @@ export default function ListScreen() {
             autoCapitalize="none"
           />
           <ViewToggle />
+          <Pressable
+            style={({ pressed }) => [
+              styles.settingsButton,
+              { borderColor: accent },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Beállítások"
+          >
+            <ThemedText style={styles.settingsIcon}>⚙</ThemedText>
+          </Pressable>
         </View>
 
         {/* Fotórács */}
         <View style={styles.content}>
           <ThemedText type="smallBold" style={styles.resultsTitle}>
-            Results
+            Találatok
           </ThemedText>
           <View style={[styles.titleRule, { backgroundColor: colors.backgroundSelected }]} />
 
@@ -95,16 +114,16 @@ export default function ListScreen() {
               ListEmptyComponent={
                 isFiltering ? (
                   <EmptyState
-                    title="No matching photos"
+                    title="Nincs találat"
                     description="Nincs a szűrőknek megfelelő fotó. Próbáld módosítani a keresést."
-                    actionLabel="Clear filters"
+                    actionLabel="Szűrők törlése"
                     onAction={clearFilters}
                   />
                 ) : (
                   <EmptyState
-                    title="No photos yet"
-                    description="Add a photo with the camera or from your gallery."
-                    actionLabel="Add photo"
+                    title="Még nincs fénykép"
+                    description="Készíts fényképet, vagy válassz egyet a galériából."
+                    actionLabel="Fénykép hozzáadása"
                     onAction={() => setPickerVisible(true)}
                   />
                 )
@@ -117,27 +136,30 @@ export default function ListScreen() {
         {/* Alsó sáv: Filters + kameraikon */}
         <View style={styles.bottomBar}>
           <Pressable
-            style={[styles.filtersButton, { backgroundColor: colors.backgroundElement }]}
+            style={[
+              styles.filtersButton,
+              { backgroundColor: colors.backgroundElement, borderColor: accent },
+            ]}
             onPress={() => setFiltersVisible(true)}
             accessibilityRole="button"
             accessibilityLabel={isFiltering ? 'Szűrők (aktív)' : 'Szűrők'}
           >
-            <ThemedText type="small">Filters</ThemedText>
+            <ThemedText type="small">Szűrők</ThemedText>
             {/* Aktív szűrő jelző pont */}
             {isFiltering && <View style={styles.filtersBadge} />}
           </Pressable>
 
           <Pressable
-            style={[styles.cameraButton, { backgroundColor: colors.backgroundElement }]}
+            style={[styles.cameraButton, { backgroundColor: accent }]}
             onPress={() => setPickerVisible(true)}
             accessibilityRole="button"
-            accessibilityLabel="Fotó hozzáadása"
+            accessibilityLabel="Fénykép hozzáadása"
           >
             <Image
               source={require('@/assets/images/camera_icon.png')}
               style={styles.cameraIcon}
               contentFit="contain"
-              tintColor={colors.text}
+              tintColor="#ffffff"
             />
           </Pressable>
         </View>
@@ -174,6 +196,7 @@ const styles = StyleSheet.create({
   searchBar: {
     flex: 1,
     height: 36,
+    borderWidth: 1,
     borderRadius: Spacing.five,
     paddingHorizontal: Spacing.three,
     fontSize: 15,
@@ -222,6 +245,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: Spacing.one,
+    borderWidth: 1,
   },
   filtersBadge: {
     width: 8,
@@ -239,5 +263,20 @@ const styles = StyleSheet.create({
   cameraIcon: {
     width: 24,
     height: 24,
+  },
+  settingsButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+  },
+  settingsIcon: {
+    fontSize: 20,
+    lineHeight: 24,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });
