@@ -27,6 +27,7 @@ export interface Tag {
 export interface Category {
   id: number;
   name: string;
+  color: string | null;
 }
 
 // INSERT-hez: id és added_at nélkül
