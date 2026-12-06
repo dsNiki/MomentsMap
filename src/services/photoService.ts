@@ -3,21 +3,22 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { getAllCategories } from '@/db/categoryRepository';
 import { getConnection } from '@/db/database';
 import {
-  deletePhoto,
-  getAllPhotos,
-  getPhotoById,
-  insertPhoto,
-  updatePhoto as updatePhotoRow,
+    deletePhoto,
+    getAllPhotos,
+    getPhotoById,
+    insertPhoto,
+    updatePhoto as updatePhotoRow,
 } from '@/db/photoRepository';
 import {
-  addTagToPhoto,
-  getAllPhotoTags,
-  getTagsForPhoto,
-  insertTagIfNotExists,
-  removeTagFromPhoto,
+    addTagToPhoto,
+    getAllPhotoTags,
+    getTagsForPhoto,
+    insertTagIfNotExists,
+    removeTagFromPhoto,
 } from '@/db/tagRepository';
 import { Photo, Tag } from '@/db/types';
 import { ExifData } from '@/services/exifService';
+import { writeExif } from '@/services/exifWriter';
 
 export class ValidationError extends Error {
   constructor(message: string) {
@@ -112,6 +113,14 @@ export async function savePhoto(input: SavePhotoInput): Promise<number> {
     throw err;
   }
 
+  // Csak a sikeres mentés után írjuk át a fájlt; a hibát nem terjesztjük tovább.
+  await writeExif(storedUri, {
+    latitude,
+    longitude,
+    bearing: input.exif.bearing,
+    createdAt,
+  });
+
   return photoId;
 }
 
@@ -154,6 +163,16 @@ export async function updatePhoto(id: number, input: UpdatePhotoInput): Promise<
       await addTagToPhoto(id, tagId);
     }
   });
+
+  const photo = await getPhotoById(id);
+  if (photo) {
+    await writeExif(photo.uri, {
+      latitude,
+      longitude,
+      bearing: photo.bearing,
+      createdAt,
+    });
+  }
 }
 
 export async function getPhotos(): Promise<Photo[]> {

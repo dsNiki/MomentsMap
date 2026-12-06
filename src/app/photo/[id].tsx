@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -20,6 +20,7 @@ import { Colors, Spacing } from '@/constants/theme';
 import { Photo } from '@/db/types';
 import { usePhotoDetails } from '@/hooks/usePhotoDetails';
 import { usePhotos } from '@/hooks/usePhotos';
+import { FileExif, readExifFromFile } from '@/services/exifWriter';
 import { formatDate, MISSING } from '@/utils/formatDate';
 
 export default function PhotoDetailScreen() {
@@ -33,6 +34,31 @@ export default function PhotoDetailScreen() {
   const { deletePhoto } = usePhotos();
   const [deleting, setDeleting] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const [fileExif, setFileExif] = useState<FileExif | null>(null);
+  const [exifLoading, setExifLoading] = useState(false);
+
+  const photoUri = photo?.uri;
+
+  useEffect(() => {
+    if (!photoUri) return;
+
+    let cancelled = false;
+
+    (async () => {
+      if (!cancelled) setExifLoading(true);
+
+      const result = await readExifFromFile(photoUri);
+
+      if (!cancelled) {
+        setFileExif(result);
+        setExifLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [photoUri]);
 
   const hasCoordinates = photo?.latitude != null && photo?.longitude != null;
 
@@ -63,7 +89,6 @@ export default function PhotoDetailScreen() {
     if (!photo || deleting) return;
     setConfirmVisible(true);
   }
-
 
   async function confirmDelete() {
     setConfirmVisible(false);
@@ -141,6 +166,26 @@ export default function PhotoDetailScreen() {
                   <MetaText>{formatCameraSettings(photo)}</MetaText>
                   <MetaText>{formatBearing(photo)}</MetaText>
                 </View>
+              </View>
+
+              {/* A fájlban tárolt EXIF visszaolvasva */}
+              <View style={styles.exifSection}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  EXIF in file
+                </ThemedText>
+                {exifLoading ? (
+                  <MetaText>Reading...</MetaText>
+                ) : !fileExif ? (
+                  <MetaText>A fájl nem tartalmaz olvasható EXIF-et</MetaText>
+                ) : (
+                  <>
+                    <MetaText>{formatFileExifCoordinates(fileExif)}</MetaText>
+                    <MetaText>
+                      {fileExif.bearing != null ? `${fileExif.bearing}°` : MISSING}
+                    </MetaText>
+                    <MetaText>{fileExif.dateTimeOriginal ?? MISSING}</MetaText>
+                  </>
+                )}
               </View>
 
               {/* Leírás */}
@@ -236,7 +281,6 @@ export default function PhotoDetailScreen() {
   );
 }
 
-
 function MetaText({ children }: { children: React.ReactNode }) {
   return (
     <ThemedText type="small" themeColor="textSecondary">
@@ -255,6 +299,11 @@ function formatResolution(photo: Photo): string {
 function formatCoordinates(photo: Photo): string {
   if (photo.latitude == null || photo.longitude == null) return 'Nincs helyadat';
   return `${photo.latitude.toFixed(6)}, ${photo.longitude.toFixed(6)}`;
+}
+
+function formatFileExifCoordinates(exif: FileExif): string {
+  if (exif.latitude == null || exif.longitude == null) return MISSING;
+  return `${exif.latitude.toFixed(6)}, ${exif.longitude.toFixed(6)}`;
 }
 
 function formatCameraSettings(photo: Photo): string {
@@ -318,6 +367,9 @@ const styles = StyleSheet.create({
   },
   metaColumnRight: {
     alignItems: 'flex-end',
+  },
+  exifSection: {
+    gap: Spacing.one,
   },
   description: {
     lineHeight: 20,

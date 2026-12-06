@@ -70,7 +70,6 @@ interface FilterContextValue extends FilterState {
 
 const FilterContext = createContext<FilterContextValue | null>(null);
 
-
 export function FilterProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(filterReducer, initialState);
 
@@ -103,8 +102,7 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
     state.categoryId !== null ||
     state.dateFrom !== null ||
     state.dateTo !== null ||
-    state.radiusCenter !== null ||
-    state.radiusMeters !== null ||
+    (state.radiusCenter !== null && state.radiusMeters !== null) ||
     state.polygon !== null;
 
   const value = useMemo(

@@ -221,45 +221,42 @@ export function FilterPanel({ visible, onClose }: { visible: boolean; onClose: (
               </ThemedText>
             </Pressable>
 
-            {/* Rádiusz csak középponttal együtt értelmes */}
-            {radiusCenter !== null && (
-              <>
-                <View style={styles.chipRow}>
-                  {RADIUS_PRESETS.map(preset => {
-                    const selected = radiusMeters === preset.meters;
-                    return (
-                      <Pressable
-                        key={preset.meters}
-                        style={({ pressed }) => [
-                          styles.chip,
-                          {
-                            backgroundColor: selected
-                              ? colors.backgroundSelected
-                              : colors.backgroundElement,
-                          },
-                          pressed && styles.pressed,
-                        ]}
-                        onPress={() => setRadius(radiusCenter, preset.meters)}
-                        accessibilityRole="button"
-                        accessibilityLabel={preset.label}
-                        accessibilityState={{ selected }}
-                      >
-                        <ThemedText type="small">{preset.label}</ThemedText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+            <View style={styles.chipRow}>
+              {RADIUS_PRESETS.map(preset => {
+                const selected = radiusMeters === preset.meters;
+                return (
+                  <Pressable
+                    key={preset.meters}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      {
+                        backgroundColor: selected
+                          ? colors.backgroundSelected
+                          : colors.backgroundElement,
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                    onPress={() => setRadius(radiusCenter, preset.meters)}
+                    accessibilityRole="button"
+                    accessibilityLabel={preset.label}
+                    accessibilityState={{ selected }}
+                  >
+                    <ThemedText type="small">{preset.label}</ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-                <Pressable
-                  onPress={() => setRadius(null, null)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Helyszűrő törlése"
-                >
-                  <ThemedText type="small" style={styles.pickOnMapLabel}>
-                    Clear location
-                  </ThemedText>
-                </Pressable>
-              </>
+            {radiusCenter !== null && (
+              <Pressable
+                onPress={() => setRadius(null, null)}
+                accessibilityRole="button"
+                accessibilityLabel="Helyszűrő törlése"
+              >
+                <ThemedText type="small" style={styles.pickOnMapLabel}>
+                  Clear location
+                </ThemedText>
+              </Pressable>
             )}
 
             {/* Terület – szabadon rajzolt poligon a térképes területválasztóval */}

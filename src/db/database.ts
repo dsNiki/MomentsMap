@@ -2,13 +2,9 @@ import * as SQLite from 'expo-sqlite';
 
 const DB_NAME = 'momentsmap.db';
 
-// Singleton kapcsolat – az app teljes élettartama alatt egy példány él
+// Singleton kapcsolat
 let _db: SQLite.SQLiteDatabase | null = null;
 
-/**
- * Visszaadja az adatbázis-kapcsolatot.
- * Mindig az initDatabase() után hívd.
- */
 export function getConnection(): SQLite.SQLiteDatabase {
   if (!_db) {
     throw new Error('Az adatbázis nincs inicializálva. Hívd előbb az initDatabase()-t.');
@@ -16,17 +12,11 @@ export function getConnection(): SQLite.SQLiteDatabase {
   return _db;
 }
 
-/**
- * Megnyitja az adatbázist és létrehozza a táblákat, ha még nem léteznek.
- * Az alkalmazás indításakor egyszer hívandó (pl. _layout.tsx-ben).
- */
 export async function initDatabase(): Promise<void> {
   if (_db) return; // már inicializálva
 
   _db = await SQLite.openDatabaseAsync(DB_NAME);
 
-  // WAL mód: jobb írási teljesítmény, biztonságosabb konkurens hozzáférés
-  // Foreign key support: kötelező explicit engedélyezni SQLite-ban
   await _db.execAsync('PRAGMA journal_mode = WAL;');
   await _db.execAsync('PRAGMA foreign_keys = ON;');
 

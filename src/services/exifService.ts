@@ -1,5 +1,4 @@
 export interface ExifData {
-  /** Készítési dátum ISO 8601 formátumban, pl. "2024-06-15T14:32:00" – vagy null ha nem érhető el */
   createdAt: string | null;
   /** Szélességi fok (WGS84), pl. 47.4979 – vagy null */
   latitude: number | null;
