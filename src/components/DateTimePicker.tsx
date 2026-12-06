@@ -1,10 +1,10 @@
-
 import DateTimePicker from '@expo/ui/community/datetime-picker';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 import { formatDate, formatDateTime } from '@/utils/formatDate';
 
 interface DateTimeFieldProps {
@@ -18,7 +18,6 @@ interface DateTimeFieldProps {
 function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
-
 
 function toLocalIso(date: Date, mode: 'date' | 'datetime'): string {
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -38,11 +37,12 @@ export function DateTimeField({
   value,
   onChange,
   mode = 'datetime',
-  placeholder = 'Select...',
+  placeholder = 'Választás...',
   accessibilityLabel,
 }: DateTimeFieldProps) {
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
+  const { accent } = useAccent();
 
   const [open, setOpen] = useState(false);
 
@@ -77,8 +77,8 @@ export function DateTimeField({
             accessibilityLabel="Törlés"
             style={({ pressed }) => pressed && styles.pressed}
           >
-            <ThemedText type="small" style={styles.clearLabel}>
-              Clear
+            <ThemedText type="small" style={[styles.clearLabel, { color: accent }]}>
+              Törlés
             </ThemedText>
           </Pressable>
         )}
@@ -98,7 +98,7 @@ export function DateTimeField({
                 <Pressable
                   style={({ pressed }) => [
                     styles.doneButton,
-                    { backgroundColor: colors.backgroundElement },
+                    { backgroundColor: colors.backgroundElement, borderColor: accent },
                     pressed && styles.pressed,
                   ]}
                   onPress={() => setOpen(false)}
@@ -106,7 +106,7 @@ export function DateTimeField({
                   accessibilityLabel="Kész"
                 >
                   <ThemedText type="small" style={styles.doneLabel}>
-                    Done
+                    Kész
                   </ThemedText>
                 </Pressable>
               </Pressable>
@@ -145,7 +145,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
   },
   clearLabel: {
-    color: '#208AEF',
     fontWeight: '600',
   },
   pressed: {
@@ -169,6 +168,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
   },
   doneLabel: {
     fontWeight: '600',

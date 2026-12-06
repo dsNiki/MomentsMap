@@ -2,6 +2,7 @@ import { Modal, Pressable, StyleSheet, useColorScheme, View } from 'react-native
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 
 interface ConfirmDialogProps {
   visible: boolean;
@@ -26,6 +27,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
+  const { accent } = useAccent();
 
   return (
     <Modal
@@ -54,7 +56,8 @@ export function ConfirmDialog({
             <Pressable
               style={({ pressed }) => [
                 styles.actionButton,
-                { backgroundColor: colors.backgroundElement },
+                styles.bordered,
+                { backgroundColor: colors.backgroundElement, borderColor: accent },
                 pressed && styles.pressed,
               ]}
               onPress={onCancel}
@@ -69,9 +72,10 @@ export function ConfirmDialog({
             <Pressable
               style={({ pressed }) => [
                 styles.actionButton,
+                !destructive && styles.bordered,
                 destructive
                   ? styles.destructiveButton
-                  : { backgroundColor: colors.backgroundElement },
+                  : { backgroundColor: colors.backgroundElement, borderColor: accent },
                 pressed && styles.pressed,
               ]}
               onPress={onConfirm}
@@ -128,6 +132,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     borderRadius: Spacing.two,
     alignItems: 'center',
+  },
+  bordered: {
+    borderWidth: 1,
   },
   pressed: {
     opacity: 0.7,

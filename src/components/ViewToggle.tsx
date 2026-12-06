@@ -3,19 +3,23 @@ import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 
 export function ViewToggle() {
   const pathname = usePathname();
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
+  const { accent } = useAccent();
 
   const isMap = pathname === '/map';
   const isList = pathname === '/list';
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.backgroundElement }]}>
+    <View
+      style={[styles.container, { backgroundColor: colors.backgroundElement, borderColor: accent }]}
+    >
       <Pressable
-        style={[styles.button, isMap && styles.buttonActive]}
+        style={[styles.button, isMap && { backgroundColor: accent }]}
         onPress={() => router.replace('/map')}
         accessibilityRole="button"
         accessibilityLabel="Térkép nézet"
@@ -25,12 +29,12 @@ export function ViewToggle() {
           type="small"
           style={[styles.label, { color: isMap ? colors.background : colors.text }]}
         >
-          Map
+          Térkép
         </ThemedText>
       </Pressable>
 
       <Pressable
-        style={[styles.button, isList && styles.buttonActive]}
+        style={[styles.button, isList && { backgroundColor: accent }]}
         onPress={() => router.replace('/list')}
         accessibilityRole="button"
         accessibilityLabel="Lista nézet"
@@ -40,7 +44,7 @@ export function ViewToggle() {
           type="small"
           style={[styles.label, { color: isList ? colors.background : colors.text }]}
         >
-          List
+          Lista
         </ThemedText>
       </Pressable>
     </View>
@@ -50,6 +54,7 @@ export function ViewToggle() {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
+    borderWidth: 1,
     borderRadius: Spacing.five,
     padding: Spacing.half,
     gap: Spacing.half,
@@ -58,9 +63,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.five,
-  },
-  buttonActive: {
-    backgroundColor: '#3C3C3E', // sötét aktív pill – light és dark módban is jól néz ki
   },
   label: {
     fontWeight: '600',

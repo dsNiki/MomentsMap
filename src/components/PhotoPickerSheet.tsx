@@ -2,12 +2,13 @@ import { Modal, Pressable, StyleSheet, useColorScheme, View } from 'react-native
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 import { usePhotoPicker } from '@/hooks/usePhotoPicker';
 
 interface PhotoPickerSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** Dialog címe – alapértelmezés: "New Photo" */
+  /** Dialog címe – alapértelmezés: "Új fénykép" */
   title?: string;
   /** Egyedi kezelők (pl. kép cseréje a szerkesztőben); ha nincs megadva, a szerkesztőt nyitja meg */
   onCamera?: () => Promise<void> | void;
@@ -17,13 +18,14 @@ interface PhotoPickerSheetProps {
 export function PhotoPickerSheet({
   visible,
   onClose,
-  title = 'New Photo',
+  title = 'Új fénykép',
   onCamera,
   onGallery,
 }: PhotoPickerSheetProps) {
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
   const { openCamera, openGallery } = usePhotoPicker();
+  const { accent } = useAccent();
 
   async function handleCamera() {
     onClose();
@@ -52,7 +54,7 @@ export function PhotoPickerSheet({
           </ThemedText>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.description}>
-            You can choose an existing image from your gallery or take one with the camera.
+            Választhatsz egy meglévő képet a galériából, vagy készíthetsz újat a kamerával.
           </ThemedText>
 
           {/* Camera + Gallery gombok */}
@@ -60,7 +62,7 @@ export function PhotoPickerSheet({
             <Pressable
               style={({ pressed }) => [
                 styles.actionButton,
-                { backgroundColor: colors.backgroundElement },
+                { backgroundColor: colors.backgroundElement, borderColor: accent },
                 pressed && { opacity: 0.7 },
               ]}
               onPress={handleCamera}
@@ -68,14 +70,14 @@ export function PhotoPickerSheet({
               accessibilityLabel="Kamera megnyitása"
             >
               <ThemedText type="small" style={styles.actionLabel}>
-                Camera
+                Kamera
               </ThemedText>
             </Pressable>
 
             <Pressable
               style={({ pressed }) => [
                 styles.actionButton,
-                { backgroundColor: colors.backgroundElement },
+                { backgroundColor: colors.backgroundElement, borderColor: accent },
                 pressed && { opacity: 0.7 },
               ]}
               onPress={handleGallery}
@@ -83,7 +85,7 @@ export function PhotoPickerSheet({
               accessibilityLabel="Galéria megnyitása"
             >
               <ThemedText type="small" style={styles.actionLabel}>
-                Gallery
+                Galéria
               </ThemedText>
             </Pressable>
           </View>
@@ -129,6 +131,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     borderRadius: Spacing.two,
     alignItems: 'center',
+    borderWidth: 1,
   },
   actionLabel: {
     fontWeight: '600',

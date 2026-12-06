@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 
 interface EmptyStateProps {
   /** Nagy, dekoratív ikon (emoji) */
@@ -17,6 +18,7 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, actionLabel, onAction }: EmptyStateProps) {
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
+  const { accent } = useAccent();
 
   return (
     <View style={styles.container}>
@@ -36,7 +38,7 @@ export function EmptyState({ icon, title, description, actionLabel, onAction }: 
         <Pressable
           style={({ pressed }) => [
             styles.action,
-            { backgroundColor: colors.backgroundElement },
+            { backgroundColor: colors.backgroundElement, borderColor: accent },
             pressed && styles.pressed,
           ]}
           onPress={onAction}
@@ -77,6 +79,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
     borderRadius: Spacing.five,
+    borderWidth: 1,
   },
   pressed: {
     opacity: 0.7,

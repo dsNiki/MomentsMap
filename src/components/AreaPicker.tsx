@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 import { Coordinate } from '@/services/geoService';
 
 interface AreaPickerProps {
@@ -28,11 +29,11 @@ const FALLBACK_REGION = {
 
 const MIN_POLYGON_POINTS = 3;
 
-
 export function AreaPicker({ initialPolygon, onCancel, onConfirm }: AreaPickerProps) {
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
   const insets = useSafeAreaInsets();
+  const { accent } = useAccent();
 
   const [points, setPoints] = useState<Coordinate[]>(initialPolygon ?? []);
 
@@ -73,11 +74,11 @@ export function AreaPicker({ initialPolygon, onCancel, onConfirm }: AreaPickerPr
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + Spacing.two }]}>
         <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel="Mégse">
-          <ThemedText type="default" style={styles.cancelLabel}>
-            Cancel
+          <ThemedText type="default" style={[styles.cancelLabel, { color: accent }]}>
+            Mégse
           </ThemedText>
         </Pressable>
-        <ThemedText type="smallBold">Select area</ThemedText>
+        <ThemedText type="smallBold">Terület kijelölése</ThemedText>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -127,8 +128,8 @@ export function AreaPicker({ initialPolygon, onCancel, onConfirm }: AreaPickerPr
               accessibilityRole="button"
               accessibilityLabel="Utolsó pont visszavonása"
             >
-              <ThemedText type="small" style={styles.actionLabel}>
-                Undo
+              <ThemedText type="small" style={[styles.actionLabel, { color: accent }]}>
+                Visszavonás
               </ThemedText>
             </Pressable>
 
@@ -137,8 +138,8 @@ export function AreaPicker({ initialPolygon, onCancel, onConfirm }: AreaPickerPr
               accessibilityRole="button"
               accessibilityLabel="Terület törlése"
             >
-              <ThemedText type="small" style={styles.actionLabel}>
-                Clear
+              <ThemedText type="small" style={[styles.actionLabel, { color: accent }]}>
+                Törlés
               </ThemedText>
             </Pressable>
           </>
@@ -146,10 +147,10 @@ export function AreaPicker({ initialPolygon, onCancel, onConfirm }: AreaPickerPr
 
         <View style={styles.readout}>
           {canConfirm ? (
-            <ThemedText type="small">{points.length} points</ThemedText>
+            <ThemedText type="small">{points.length} pont</ThemedText>
           ) : (
             <ThemedText type="small" themeColor="textSecondary">
-              {points.length} points – koppints legalább 3 pontot a térképen
+              {points.length} pont – koppints legalább 3 pontot a térképen
             </ThemedText>
           )}
         </View>
@@ -157,6 +158,7 @@ export function AreaPicker({ initialPolygon, onCancel, onConfirm }: AreaPickerPr
         <Pressable
           style={({ pressed }) => [
             styles.confirmButton,
+            { backgroundColor: accent },
             !canConfirm && styles.confirmButtonDisabled,
             pressed && canConfirm && { opacity: 0.7 },
           ]}
@@ -167,7 +169,7 @@ export function AreaPicker({ initialPolygon, onCancel, onConfirm }: AreaPickerPr
           accessibilityState={{ disabled: !canConfirm }}
         >
           <ThemedText type="small" style={styles.confirmLabel}>
-            Confirm
+            Kész
           </ThemedText>
         </Pressable>
       </View>
@@ -187,7 +189,6 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two,
   },
   cancelLabel: {
-    color: '#208AEF',
     minWidth: 60,
   },
   headerSpacer: {
@@ -204,7 +205,6 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
   },
   actionLabel: {
-    color: '#208AEF',
     fontWeight: '600',
   },
   pointBadge: {
@@ -226,7 +226,6 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: Spacing.four,
     borderRadius: Spacing.two,
-    backgroundColor: '#3C3C3E',
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 
 export interface Coordinate {
   latitude: number;
@@ -44,6 +45,7 @@ export function LocationPicker({ initialCoordinate, onCancel, onConfirm }: Locat
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
   const insets = useSafeAreaInsets();
+  const { accent } = useAccent();
 
   // A kijelölt pont; null amíg a felhasználó nem koppintott és nem volt kezdőérték
   const [selected, setSelected] = useState<Coordinate | null>(initialCoordinate ?? null);
@@ -73,11 +75,11 @@ export function LocationPicker({ initialCoordinate, onCancel, onConfirm }: Locat
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + Spacing.two }]}>
         <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel="Mégse">
-          <ThemedText type="default" style={styles.cancelLabel}>
-            Cancel
+          <ThemedText type="default" style={[styles.cancelLabel, { color: accent }]}>
+            Mégse
           </ThemedText>
         </Pressable>
-        <ThemedText type="smallBold">Pick location</ThemedText>
+        <ThemedText type="smallBold">Hely kijelölése</ThemedText>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -115,6 +117,7 @@ export function LocationPicker({ initialCoordinate, onCancel, onConfirm }: Locat
         <Pressable
           style={({ pressed }) => [
             styles.confirmButton,
+            { backgroundColor: accent },
             !selected && styles.confirmButtonDisabled,
             pressed && selected && { opacity: 0.7 },
           ]}
@@ -125,7 +128,7 @@ export function LocationPicker({ initialCoordinate, onCancel, onConfirm }: Locat
           accessibilityState={{ disabled: !selected }}
         >
           <ThemedText type="small" style={styles.confirmLabel}>
-            Confirm
+            Kész
           </ThemedText>
         </Pressable>
       </View>
@@ -145,7 +148,6 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two,
   },
   cancelLabel: {
-    color: '#208AEF',
     minWidth: 60,
   },
   headerSpacer: {
@@ -168,7 +170,6 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: Spacing.four,
     borderRadius: Spacing.two,
-    backgroundColor: '#3C3C3E',
     justifyContent: 'center',
     alignItems: 'center',
   },
