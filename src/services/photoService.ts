@@ -3,18 +3,18 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { getAllCategories } from '@/db/categoryRepository';
 import { getConnection } from '@/db/database';
 import {
-    deletePhoto,
-    getAllPhotos,
-    getPhotoById,
-    insertPhoto,
-    updatePhoto as updatePhotoRow,
+  deletePhoto,
+  getAllPhotos,
+  getPhotoById,
+  insertPhoto,
+  updatePhoto as updatePhotoRow,
 } from '@/db/photoRepository';
 import {
-    addTagToPhoto,
-    getAllPhotoTags,
-    getTagsForPhoto,
-    insertTagIfNotExists,
-    removeTagFromPhoto,
+  addTagToPhoto,
+  getAllPhotoTags,
+  getTagsForPhoto,
+  insertTagIfNotExists,
+  removeTagFromPhoto,
 } from '@/db/tagRepository';
 import { Photo, Tag } from '@/db/types';
 import { ExifData } from '@/services/exifService';
@@ -34,6 +34,7 @@ export interface UpdatePhotoInput {
   tags: string;
   latitude: string;
   longitude: string;
+  bearing: string;
   time: string;
 }
 
@@ -47,6 +48,7 @@ export interface SavePhotoInput extends UpdatePhotoInput {
 interface ValidatedInput {
   latitude: number | null;
   longitude: number | null;
+  bearing: number | null;
   createdAt: string | null;
   tagNames: string[];
 }
@@ -67,6 +69,7 @@ function validateInput(input: UpdatePhotoInput): ValidatedInput {
   return {
     latitude,
     longitude,
+    bearing: parseBearing(input.bearing),
     createdAt: parseDateTime(input.time),
     tagNames: parseTags(input.tags),
   };
@@ -78,7 +81,7 @@ function validateInput(input: UpdatePhotoInput): ValidatedInput {
  * @throws ValidationError ha valamelyik mező érvénytelen
  */
 export async function savePhoto(input: SavePhotoInput): Promise<number> {
-  const { latitude, longitude, createdAt, tagNames } = validateInput(input);
+  const { latitude, longitude, bearing, createdAt, tagNames } = validateInput(input);
   const categoryId = await resolveCategoryId(input.category);
   const storedUri = persistImage(input.uri);
 
@@ -94,7 +97,7 @@ export async function savePhoto(input: SavePhotoInput): Promise<number> {
         created_at: createdAt,
         latitude,
         longitude,
-        bearing: input.exif.bearing,
+        bearing,
         width: input.width > 0 ? input.width : null,
         height: input.height > 0 ? input.height : null,
         aperture: input.exif.aperture,
@@ -117,7 +120,7 @@ export async function savePhoto(input: SavePhotoInput): Promise<number> {
   await writeExif(storedUri, {
     latitude,
     longitude,
-    bearing: input.exif.bearing,
+    bearing,
     createdAt,
   });
 
@@ -129,7 +132,7 @@ export async function savePhoto(input: SavePhotoInput): Promise<number> {
  * @throws ValidationError ha valamelyik mező érvénytelen
  */
 export async function updatePhoto(id: number, input: UpdatePhotoInput): Promise<void> {
-  const { latitude, longitude, createdAt, tagNames } = validateInput(input);
+  const { latitude, longitude, bearing, createdAt, tagNames } = validateInput(input);
   const categoryId = await resolveCategoryId(input.category);
 
   const db = getConnection();
@@ -143,6 +146,7 @@ export async function updatePhoto(id: number, input: UpdatePhotoInput): Promise<
       created_at: createdAt,
       latitude,
       longitude,
+      bearing,
       category_id: categoryId,
     });
 
@@ -169,7 +173,7 @@ export async function updatePhoto(id: number, input: UpdatePhotoInput): Promise<
     await writeExif(photo.uri, {
       latitude,
       longitude,
-      bearing: photo.bearing,
+      bearing,
       createdAt,
     });
   }
@@ -229,6 +233,17 @@ export function parseCoordinate(
   const value = Number(trimmed);
   if (!Number.isFinite(value) || value < min || value > max) {
     throw new ValidationError(`Érvénytelen ${label}: ${min} és ${max} közötti szám szükséges.`);
+  }
+  return value;
+}
+
+export function parseBearing(raw: string): number | null {
+  const trimmed = raw.trim().replace(',', '.');
+  if (!trimmed) return null;
+
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > 360) {
+    throw new ValidationError('Érvénytelen irányszög: 0 és 360 közötti szám szükséges.');
   }
   return value;
 }

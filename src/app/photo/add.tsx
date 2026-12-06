@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -20,10 +20,12 @@ import { Coordinate } from '@/components/LocationPicker';
 import { PhotoPickerSheet } from '@/components/PhotoPickerSheet';
 import { TagInput } from '@/components/TagInput';
 import { ThemedText } from '@/components/themed-text';
-import { DEFAULT_CATEGORIES } from '@/constants/categories';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 import { useLocationPick } from '@/context/LocationPickContext';
 import { PendingPhoto, usePendingPhoto } from '@/context/PendingPhotoContext';
+import { getAllCategories } from '@/db/categoryRepository';
+import { Category } from '@/db/types';
 import { pickFromCamera, pickFromGallery } from '@/hooks/usePhotoPicker';
 import { savePhoto, ValidationError } from '@/services/photoService';
 
@@ -48,18 +50,44 @@ export default function AddPhotoScreen() {
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
   const insets = useSafeAreaInsets();
+  const { accent } = useAccent();
 
   // Szerkesztőfelület állapota – EXIF adatokkal előtöltve (lazy initial state)
   const [title, setTitle] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [category, setCategory] = useState<string | null>(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const categoriesLoaded = useRef(false);
   const [description, setDescription] = useState('');
   const [latitude, setLatitude] = useState(() => initialCoordinate(pendingPhoto, 'latitude'));
   const [longitude, setLongitude] = useState(() => initialCoordinate(pendingPhoto, 'longitude'));
   const [time, setTime] = useState(() => pendingPhoto?.exif.createdAt ?? '');
+  const [bearing, setBearing] = useState(() =>
+    pendingPhoto?.exif.bearing != null ? String(pendingPhoto.exif.bearing) : '',
+  );
   const [changePickerOpen, setChangePickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (categoriesLoaded.current) return;
+
+    let active = true;
+    categoriesLoaded.current = true;
+
+    getAllCategories()
+      .then(rows => {
+        if (active) setCategories(rows);
+      })
+      .catch(() => {
+        // Hibát elnyelünk – üres listával működik tovább a választó
+        if (active) setCategories([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const aspectRatio =
     pendingPhoto && pendingPhoto.width > 0 && pendingPhoto.height > 0
@@ -128,6 +156,7 @@ export default function AddPhotoScreen() {
     setLatitude(initialCoordinate(photo, 'latitude'));
     setLongitude(initialCoordinate(photo, 'longitude'));
     setTime(photo.exif.createdAt ?? '');
+    setBearing(photo.exif.bearing != null ? String(photo.exif.bearing) : '');
   }
 
   async function handleSave() {
@@ -147,6 +176,7 @@ export default function AddPhotoScreen() {
         tags: tags.join(','),
         latitude,
         longitude,
+        bearing,
         time,
       });
       setPendingPhoto(null);
@@ -182,11 +212,11 @@ export default function AddPhotoScreen() {
         {/* Header */}
         <View style={styles.header}>
           <ThemedText type="default" themeColor="textSecondary">
-            Details
+            Részletek
           </ThemedText>
           <Pressable onPress={handleClose} accessibilityRole="button" accessibilityLabel="Bezárás">
-            <ThemedText type="default" style={styles.closeButton}>
-              ✕ Close
+            <ThemedText type="default" style={{ color: accent }}>
+              ✕ Bezárás
             </ThemedText>
           </Pressable>
         </View>
@@ -215,16 +245,23 @@ export default function AddPhotoScreen() {
             <View style={styles.metaColumn}>
               <TextInput
                 style={inputStyle}
-                placeholder="Title..."
+                placeholder="Cím..."
                 placeholderTextColor={colors.textSecondary}
                 value={title}
                 onChangeText={setTitle}
                 accessibilityLabel="Cím"
               />
-              <TagInput value={tags} onChange={setTags} placeholder="Tags, comma separated..." />
+              <TagInput
+                value={tags}
+                onChange={setTags}
+                placeholder="Címkék vesszővel elválasztva..."
+              />
               {/* Kategória lenyíló választó */}
               <Pressable
-                style={[styles.categoryRow, { backgroundColor: colors.backgroundElement }]}
+                style={[
+                  styles.categoryRow,
+                  { backgroundColor: colors.backgroundElement, borderColor: accent },
+                ]}
                 onPress={() => setCategoryOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel="Kategória választása"
@@ -234,7 +271,7 @@ export default function AddPhotoScreen() {
                   themeColor={category ? 'text' : 'textSecondary'}
                   numberOfLines={1}
                 >
-                  {category ?? 'Category'}
+                  {category ?? 'Kategória'}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   ▼
@@ -246,7 +283,7 @@ export default function AddPhotoScreen() {
           {/* Leírás */}
           <TextInput
             style={[inputStyle, styles.descriptionInput]}
-            placeholder="Description..."
+            placeholder="Leírás..."
             placeholderTextColor={colors.textSecondary}
             value={description}
             onChangeText={setDescription}
@@ -259,22 +296,22 @@ export default function AddPhotoScreen() {
           {/* Helyszín */}
           <View style={styles.locationHeader}>
             <ThemedText type="small" themeColor="textSecondary">
-              {usesDeviceLocation(pendingPhoto) ? 'Location (current position)' : 'Location'}
+              {usesDeviceLocation(pendingPhoto) ? 'Helyszín (jelenlegi pozíció)' : 'Helyszín'}
             </ThemedText>
             <Pressable
               onPress={openMapPicker}
               accessibilityRole="button"
               accessibilityLabel="Hely kijelölése térképen"
             >
-              <ThemedText type="small" style={styles.pickOnMapLabel}>
-                Pick on map
+              <ThemedText type="small" style={[styles.pickOnMapLabel, { color: accent }]}>
+                Kijelölés a térképen
               </ThemedText>
             </Pressable>
           </View>
           <View style={styles.locationRow}>
             <TextInput
               style={[inputStyle, styles.locationInput]}
-              placeholder="Latitude"
+              placeholder="Szélesség"
               placeholderTextColor={colors.textSecondary}
               value={latitude}
               onChangeText={setLatitude}
@@ -286,7 +323,7 @@ export default function AddPhotoScreen() {
             </ThemedText>
             <TextInput
               style={[inputStyle, styles.locationInput]}
-              placeholder="Longitude"
+              placeholder="Hosszúság"
               placeholderTextColor={colors.textSecondary}
               value={longitude}
               onChangeText={setLongitude}
@@ -297,14 +334,28 @@ export default function AddPhotoScreen() {
 
           {/* Időpont */}
           <ThemedText type="small" themeColor="textSecondary" style={styles.fieldLabel}>
-            Time
+            Időpont
           </ThemedText>
           <DateTimeField
             value={time || null}
             onChange={v => setTime(v ?? '')}
             mode="datetime"
-            placeholder="Pick a time"
+            placeholder="Időpont választása"
             accessibilityLabel="Készítés ideje"
+          />
+
+          {/* Irányszög */}
+          <ThemedText type="small" themeColor="textSecondary" style={styles.fieldLabel}>
+            Irány (fok)
+          </ThemedText>
+          <TextInput
+            style={inputStyle}
+            placeholder="0-360"
+            placeholderTextColor={colors.textSecondary}
+            value={bearing}
+            onChangeText={setBearing}
+            keyboardType="decimal-pad"
+            accessibilityLabel="Irányszög"
           />
         </ScrollView>
 
@@ -313,7 +364,8 @@ export default function AddPhotoScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.bottomButton,
-              { backgroundColor: colors.backgroundElement },
+              styles.bordered,
+              { backgroundColor: colors.backgroundElement, borderColor: accent },
               pressed && { opacity: 0.7 },
             ]}
             onPress={() => setChangePickerOpen(true)}
@@ -322,14 +374,14 @@ export default function AddPhotoScreen() {
             accessibilityLabel="Kép cseréje"
           >
             <ThemedText type="small" style={styles.bottomButtonLabel}>
-              Change photo
+              Kép cseréje
             </ThemedText>
           </Pressable>
 
           <Pressable
             style={({ pressed }) => [
               styles.bottomButton,
-              styles.saveButton,
+              { backgroundColor: accent },
               (pressed || saving) && { opacity: 0.7 },
             ]}
             onPress={handleSave}
@@ -339,7 +391,7 @@ export default function AddPhotoScreen() {
             accessibilityState={{ disabled: saving || !pendingPhoto, busy: saving }}
           >
             <ThemedText type="small" style={[styles.bottomButtonLabel, styles.saveButtonLabel]}>
-              {saving ? 'Saving...' : 'Save photo'}
+              {saving ? 'Mentés...' : 'Mentés'}
             </ThemedText>
           </Pressable>
         </View>
@@ -355,22 +407,29 @@ export default function AddPhotoScreen() {
         <Pressable style={styles.dropdownBackdrop} onPress={() => setCategoryOpen(false)}>
           <View style={[styles.dropdownCard, { backgroundColor: colors.background }]}>
             <ScrollView>
-              {DEFAULT_CATEGORIES.map(cat => (
+              {categories.map(cat => (
                 <Pressable
-                  key={cat}
+                  key={cat.id}
                   style={({ pressed }) => [
                     styles.dropdownItem,
-                    cat === category && { backgroundColor: colors.backgroundSelected },
+                    styles.dropdownItemRow,
+                    cat.name === category && { backgroundColor: colors.backgroundSelected },
                     pressed && { backgroundColor: colors.backgroundElement },
                   ]}
                   onPress={() => {
-                    setCategory(cat);
+                    setCategory(cat.name);
                     setCategoryOpen(false);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={cat}
+                  accessibilityLabel={cat.name}
                 >
-                  <ThemedText type="default">{cat}</ThemedText>
+                  <View
+                    style={[
+                      styles.swatch,
+                      { backgroundColor: cat.color ?? colors.backgroundSelected },
+                    ]}
+                  />
+                  <ThemedText type="default">{cat.name}</ThemedText>
                 </Pressable>
               ))}
             </ScrollView>
@@ -382,7 +441,7 @@ export default function AddPhotoScreen() {
       <PhotoPickerSheet
         visible={changePickerOpen}
         onClose={() => setChangePickerOpen(false)}
-        title="Change Photo"
+        title="Kép cseréje"
         onCamera={() => replacePhoto(pickFromCamera)}
         onGallery={() => replacePhoto(pickFromGallery)}
       />
@@ -417,9 +476,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.two,
-  },
-  closeButton: {
-    color: '#208AEF',
   },
   scrollContent: {
     paddingHorizontal: Spacing.three,
@@ -463,6 +519,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.two,
+    borderWidth: 1,
   },
   descriptionInput: {
     height: 88,
@@ -479,7 +536,6 @@ const styles = StyleSheet.create({
     marginBottom: -Spacing.one,
   },
   pickOnMapLabel: {
-    color: '#208AEF',
     fontWeight: '600',
   },
   locationRow: {
@@ -503,8 +559,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  saveButton: {
-    backgroundColor: '#3C3C3E',
+  bordered: {
+    borderWidth: 1,
   },
   bottomButtonLabel: {
     fontWeight: '600',
@@ -528,5 +584,15 @@ const styles = StyleSheet.create({
   dropdownItem: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
+  },
+  dropdownItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  swatch: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
   },
 });

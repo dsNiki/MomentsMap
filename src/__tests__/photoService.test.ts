@@ -1,6 +1,7 @@
 // photoService unit tesztek – csak a tiszta segédfüggvények: parseTags, parseCoordinate, parseDateTime
 
 import {
+  parseBearing,
   parseCoordinate,
   parseDateTime,
   parseTags,
@@ -59,6 +60,42 @@ describe('photoService', () => {
     it('names the label and the bounds in the error message', () => {
       expect(() => parseCoordinate('abc', -90, 90, 'szélességi fok')).toThrow(
         'Érvénytelen szélességi fok: -90 és 90 közötti szám szükséges.',
+      );
+    });
+  });
+
+  describe('parseBearing', () => {
+    it('parses a valid value', () => {
+      expect(parseBearing('180')).toBe(180);
+      expect(parseBearing(' 42.75 ')).toBe(42.75);
+    });
+
+    it('returns null for an empty or whitespace-only string', () => {
+      expect(parseBearing('')).toBeNull();
+      expect(parseBearing('   ')).toBeNull();
+    });
+
+    it('accepts a comma as the decimal separator', () => {
+      expect(parseBearing('42,75')).toBe(42.75);
+    });
+
+    it('accepts the range bounds', () => {
+      expect(parseBearing('0')).toBe(0);
+      expect(parseBearing('360')).toBe(360);
+    });
+
+    it('throws ValidationError for an out-of-range value', () => {
+      expect(() => parseBearing('-0.1')).toThrow(ValidationError);
+      expect(() => parseBearing('360.1')).toThrow(ValidationError);
+    });
+
+    it('throws ValidationError for a non-numeric value', () => {
+      expect(() => parseBearing('észak')).toThrow(ValidationError);
+    });
+
+    it('names the valid range in the error message', () => {
+      expect(() => parseBearing('400')).toThrow(
+        'Érvénytelen irányszög: 0 és 360 közötti szám szükséges.',
       );
     });
   });

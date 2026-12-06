@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Spacing } from '@/constants/theme';
+import { useAccent } from '@/context/AccentContext';
 import { Photo } from '@/db/types';
 import { usePhotoDetails } from '@/hooks/usePhotoDetails';
 import { usePhotos } from '@/hooks/usePhotos';
@@ -29,6 +30,8 @@ export default function PhotoDetailScreen() {
 
   const colorScheme = useColorScheme() ?? 'light';
   const colors = Colors[colorScheme === 'unspecified' ? 'light' : colorScheme];
+
+  const { accent } = useAccent();
 
   const { photo, loading, failed } = usePhotoDetails(photoId);
   const { deletePhoto } = usePhotos();
@@ -80,8 +83,10 @@ export default function PhotoDetailScreen() {
     });
   }
 
-  function handleExport() {
-    Alert.alert('Export', 'A metaadat-export még nem elérhető.');
+  function handleEdit() {
+    if (!photo) return;
+
+    router.push({ pathname: '/photo/edit', params: { id: String(photo.id) } });
   }
 
   /** Törlés megerősítéssel (FK-26, NFK-10) – a megerősítő dialog megnyitása */
@@ -111,15 +116,15 @@ export default function PhotoDetailScreen() {
         {/* Header */}
         <View style={styles.header}>
           <ThemedText type="default" themeColor="textSecondary">
-            Details
+            Részletek
           </ThemedText>
           <Pressable
             onPress={() => router.back()}
             accessibilityRole="button"
             accessibilityLabel="Bezárás"
           >
-            <ThemedText type="default" style={styles.closeButton}>
-              ✕ Close
+            <ThemedText type="default" style={{ color: accent }}>
+              ✕ Bezárás
             </ThemedText>
           </Pressable>
         </View>
@@ -171,10 +176,10 @@ export default function PhotoDetailScreen() {
               {/* A fájlban tárolt EXIF visszaolvasva */}
               <View style={styles.exifSection}>
                 <ThemedText type="small" themeColor="textSecondary">
-                  EXIF in file
+                  EXIF a fájlban
                 </ThemedText>
                 {exifLoading ? (
-                  <MetaText>Reading...</MetaText>
+                  <MetaText>Betöltés...</MetaText>
                 ) : !fileExif ? (
                   <MetaText>A fájl nem tartalmaz olvasható EXIF-et</MetaText>
                 ) : (
@@ -215,7 +220,8 @@ export default function PhotoDetailScreen() {
               <Pressable
                 style={({ pressed }) => [
                   styles.actionButton,
-                  { backgroundColor: colors.backgroundElement },
+                  styles.bordered,
+                  { backgroundColor: colors.backgroundElement, borderColor: accent },
                   !hasCoordinates && styles.actionDisabled,
                   pressed && hasCoordinates && styles.pressed,
                 ]}
@@ -226,22 +232,23 @@ export default function PhotoDetailScreen() {
                 accessibilityState={{ disabled: !hasCoordinates }}
               >
                 <ThemedText type="small" style={styles.actionLabel}>
-                  Show on map
+                  Megjelenítés
                 </ThemedText>
               </Pressable>
 
               <Pressable
                 style={({ pressed }) => [
                   styles.actionButton,
-                  { backgroundColor: colors.backgroundElement },
+                  styles.bordered,
+                  { backgroundColor: colors.backgroundElement, borderColor: accent },
                   pressed && styles.pressed,
                 ]}
-                onPress={handleExport}
+                onPress={handleEdit}
                 accessibilityRole="button"
-                accessibilityLabel="Metaadatok exportálása"
+                accessibilityLabel="Metaadatok szerkesztése"
               >
                 <ThemedText type="small" style={styles.actionLabel}>
-                  Export
+                  Szerkesztés
                 </ThemedText>
               </Pressable>
 
@@ -258,7 +265,7 @@ export default function PhotoDetailScreen() {
                 accessibilityState={{ disabled: deleting, busy: deleting }}
               >
                 <ThemedText type="small" style={[styles.actionLabel, styles.deleteLabel]}>
-                  {deleting ? '...' : 'Delete'}
+                  {deleting ? '...' : 'Törlés'}
                 </ThemedText>
               </Pressable>
             </View>
@@ -334,9 +341,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  closeButton: {
-    color: '#208AEF',
-  },
   centered: {
     flex: 1,
     justifyContent: 'center',
@@ -397,6 +401,9 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  bordered: {
+    borderWidth: 1,
   },
   actionDisabled: {
     opacity: 0.4,
