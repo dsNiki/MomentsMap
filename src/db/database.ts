@@ -23,8 +23,9 @@ export async function initDatabase(): Promise<void> {
   await _db.execAsync(`
     -- Kategóriák tábla
     CREATE TABLE IF NOT EXISTS categories (
-      id   INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT    NOT NULL UNIQUE
+      id    INTEGER PRIMARY KEY AUTOINCREMENT,
+      name  TEXT    NOT NULL UNIQUE,
+      color TEXT
     );
 
     -- Fotók tábla
@@ -58,5 +59,25 @@ export async function initDatabase(): Promise<void> {
       tag_id   INTEGER NOT NULL REFERENCES tags(id)   ON DELETE CASCADE,
       PRIMARY KEY (photo_id, tag_id)
     );
+
+    -- Beállítások tábla (kulcs–érték)
+    CREATE TABLE IF NOT EXISTS settings (
+      key   TEXT NOT NULL PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
+
+  await migrateCategoryColor(_db);
+}
+
+/**
+ * A CREATE TABLE IF NOT EXISTS nem módosítja a már létező táblát, ezért a
+ * korábbi telepítéseknél a categories.color oszlopot utólag kell hozzáadni.
+ */
+async function migrateCategoryColor(db: SQLite.SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(categories)');
+
+  if (!columns.some(column => column.name === 'color')) {
+    await db.execAsync('ALTER TABLE categories ADD COLUMN color TEXT');
+  }
 }
