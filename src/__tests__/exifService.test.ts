@@ -62,6 +62,34 @@ describe('exifService', () => {
       expect(raw({ DateTimeOriginal: 20240615 }).createdAt).toBeNull();
     });
 
+    it('skips an empty DateTimeOriginal and uses DateTimeDigitized', () => {
+      expect(
+        raw({ DateTimeOriginal: '', DateTimeDigitized: '2023:01:02 03:04:05' }).createdAt,
+      ).toBe('2023-01-02T03:04:05');
+    });
+
+    it('skips a whitespace-only DateTimeOriginal and uses DateTimeDigitized', () => {
+      expect(
+        raw({ DateTimeOriginal: '   ', DateTimeDigitized: '2023:01:02 03:04:05' }).createdAt,
+      ).toBe('2023-01-02T03:04:05');
+    });
+
+    it('skips empty tags down to DateTime', () => {
+      expect(
+        raw({
+          DateTimeOriginal: '',
+          DateTimeDigitized: '  ',
+          DateTime: '2022:11:12 13:14:15',
+        }).createdAt,
+      ).toBe('2022-11-12T13:14:15');
+    });
+
+    it('returns null when all three tags are empty', () => {
+      expect(
+        raw({ DateTimeOriginal: '', DateTimeDigitized: '', DateTime: '   ' }).createdAt,
+      ).toBeNull();
+    });
+
     it('returns null for an unparsable date string', () => {
       expect(raw({ DateTimeOriginal: 'nem datum' }).createdAt).toBeNull();
     });
@@ -249,9 +277,18 @@ describe('exifService', () => {
       expect(raw({ FNumber: '2.8' }).aperture).toBe(2.8);
     });
 
-    it('falls back to string parsing for a zero denominator', () => {
-      // [9, 0] skips the rational branch, so parseFloat('9,0') yields 9.
-      expect(raw({ FNumber: [9, 0] }).aperture).toBe(9);
+    it('returns null for an invalid rational pair instead of falling back to string parsing', () => {
+      expect(raw({ FNumber: [9, 0] }).aperture).toBeNull();
+      expect(raw({ FNumber: [9] }).aperture).toBeNull();
+      expect(raw({ FNumber: [] }).aperture).toBeNull();
+      expect(raw({ FNumber: [9, 5, 1] }).aperture).toBeNull();
+      expect(raw({ FNumber: ['9', '5'] }).aperture).toBeNull();
+    });
+
+    it('still accepts plain numbers and numeric strings', () => {
+      expect(raw({ FNumber: 9 }).aperture).toBe(9);
+      expect(raw({ FNumber: '9' }).aperture).toBe(9);
+      expect(raw({ FNumber: '1.8' }).aperture).toBe(1.8);
     });
 
     it('returns null for a non-numeric value', () => {

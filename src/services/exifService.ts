@@ -52,12 +52,12 @@ export function readExif(rawExif: Record<string, unknown> | null | undefined): E
 }
 
 function parseDateTime(exif: Record<string, unknown>): string | null {
-  const raw =
-    (exif['DateTimeOriginal'] as string | undefined) ??
-    (exif['DateTimeDigitized'] as string | undefined) ??
-    (exif['DateTime'] as string | undefined);
+  // Üres vagy csak whitespace tag nem nyomhatja el a tartalékokat (a ?? ezt nem szűrné).
+  const raw = [exif['DateTimeOriginal'], exif['DateTimeDigitized'], exif['DateTime']].find(
+    (value): value is string => typeof value === 'string' && value.trim() !== '',
+  );
 
-  if (!raw || typeof raw !== 'string') return null;
+  if (!raw) return null;
 
   // "2024:06:15 14:32:00" → "2024-06-15T14:32:00"
   const normalized = raw.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
@@ -126,9 +126,17 @@ function parseAperture(exif: Record<string, unknown>): number | null {
   if (fn === null || fn === undefined) return null;
 
   if (typeof fn === 'number') return Math.round(fn * 100) / 100;
-  if (Array.isArray(fn) && fn.length === 2 && fn[1] !== 0) {
-    return Math.round((fn[0] / fn[1]) * 100) / 100;
+
+  // Tömb esetén kizárólag ez az ág dönt: a String([9,0]) → "9,0" miatt a sztringes
+  // ág egy érvénytelen törtből f/9-et csinálna.
+  if (Array.isArray(fn)) {
+    if (fn.length !== 2) return null;
+    const [numerator, denominator] = fn;
+    if (typeof numerator !== 'number' || typeof denominator !== 'number') return null;
+    if (denominator === 0 || !isFinite(numerator) || !isFinite(denominator)) return null;
+    return Math.round((numerator / denominator) * 100) / 100;
   }
+
   const parsed = parseFloat(String(fn));
   return isNaN(parsed) ? null : Math.round(parsed * 100) / 100;
 }
