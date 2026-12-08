@@ -54,14 +54,6 @@ async function readLocationOfMediaLibraryId(id: string): Promise<Coordinate | nu
   return { latitude: location.latitude, longitude: location.longitude };
 }
 
-/** A fájlnév-alapú keresés részletei – a diagnosztika is ezt jeleníti meg. */
-type MetadataLookup = {
-  coordinate: Coordinate | null;
-  scanned: number | null;
-  matched: boolean;
-  error: string | null;
-};
-
 /**
  * Tartalék út, ha a picker nem adott assetId-t: a médiakönyvtár legfrissebb képei között
  * fájlnév, annak híján méret alapján keresjük meg a bejegyzést. Több találatból a
@@ -69,7 +61,7 @@ type MetadataLookup = {
  */
 async function lookupLocationByMetadata(
   asset: ImagePicker.ImagePickerAsset,
-): Promise<MetadataLookup> {
+): Promise<Coordinate | null> {
   try {
     const entries = await new MediaLibrary.Query()
       .eq(MediaLibrary.AssetField.MEDIA_TYPE, MediaLibrary.MediaType.IMAGE)
@@ -84,23 +76,11 @@ async function lookupLocationByMetadata(
       byFileName ??
       entries.find(entry => entry.width === asset.width && entry.height === asset.height);
 
-    if (!match) {
-      return { coordinate: null, scanned: entries.length, matched: false, error: null };
-    }
+    if (!match) return null;
 
-    return {
-      coordinate: await readLocationOfMediaLibraryId(match.id),
-      scanned: entries.length,
-      matched: true,
-      error: null,
-    };
-  } catch (err) {
-    return {
-      coordinate: null,
-      scanned: null,
-      matched: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
+    return await readLocationOfMediaLibraryId(match.id);
+  } catch {
+    return null;
   }
 }
 
@@ -111,7 +91,7 @@ async function readLocationFromMediaLibrary(
   const byAssetId = await readLocationByAssetId(asset.assetId);
   if (byAssetId) return byAssetId;
 
-  return (await lookupLocationByMetadata(asset)).coordinate;
+  return await lookupLocationByMetadata(asset);
 }
 
 /**
@@ -151,87 +131,6 @@ async function resolveExif(asset: ImagePicker.ImagePickerAsset): Promise<ExifDat
   }
 
   return merged;
-}
-
-/** IDEIGLENES DIAGNOSZTIKA – a médiakönyvtár válaszát nyersen mutatja, a hibát is. */
-async function describeMediaLibraryLocation(assetId: string | null | undefined): Promise<string> {
-  if (!assetId) return 'medialib(assetId): nincs assetId';
-
-  try {
-    const location = await new MediaLibrary.Asset(assetId).getLocation();
-    return location === null
-      ? 'medialib(assetId): null'
-      : `medialib(assetId): lat=${location.latitude} lon=${location.longitude}`;
-  } catch (err) {
-    return `medialib(assetId): hiba: ${err instanceof Error ? err.message : String(err)}`;
-  }
-}
-
-/** IDEIGLENES DIAGNOSZTIKA – a fájlnév-alapú tartalék keresés menetét mutatja. */
-function describeMetadataLookup(lookup: MetadataLookup): string[] {
-  if (lookup.error !== null) {
-    return [`medialib(fajlnev): hiba: ${lookup.error}`];
-  }
-
-  const lines = [`medialib: ${lookup.scanned} bejegyzes`];
-  const coordinate = lookup.coordinate;
-  lines.push(
-    `medialib(fajlnev): talalat=${lookup.matched ? 'igen' : 'nem'} ` +
-      `lat=${coordinate?.latitude ?? '-'} lon=${coordinate?.longitude ?? '-'}`,
-  );
-
-  return lines;
-}
-
-/**
- * IDEIGLENES DIAGNOSZTIKA – törölhető, ha a galéria GPS-problémája tisztázódott.
- *
- * Megmutatja, mit ad vissza külön-külön a picker és a fájlból visszaolvasott EXIF,
- * hogy ne tippelni kelljen, melyik forrás hiányos. Soha nem dob hibát.
- */
-export async function describePick(asset: ImagePicker.ImagePickerAsset): Promise<string> {
-  try {
-    const lines: string[] = [
-      `uri: ${asset.uri.slice(-44)}`,
-      `mime: ${asset.mimeType ?? '-'}`,
-      `fajlmeret: ${asset.fileSize ?? '-'}`,
-      `fileName: ${asset.fileName ?? '-'}`,
-      `meret: ${asset.width}x${asset.height}`,
-    ];
-
-    if (asset.exif == null) {
-      lines.push('picker exif: nincs');
-    } else {
-      const keys = Object.keys(asset.exif);
-      const gpsKeys = keys.filter(key => key.startsWith('GPS'));
-      lines.push(
-        `picker exif: ${keys.length} kulcs, ${gpsKeys.length > 0 ? gpsKeys.join(',') : 'GPS nincs'}`,
-      );
-    }
-
-    const fromFile = await readExifFromFile(asset.uri);
-    lines.push(
-      fromFile === null
-        ? 'fajl: null'
-        : `fajl: lat=${fromFile.latitude} lon=${fromFile.longitude} ` +
-            `dir=${fromFile.bearing} dt=${fromFile.dateTimeOriginal}`,
-    );
-
-    lines.push(`assetId: ${asset.assetId == null ? '-' : asset.assetId.slice(-24)}`);
-    lines.push(await describeMediaLibraryLocation(asset.assetId));
-
-    // A keresés a valódi sorrendet követi: csak akkor fut, ha az assetId nem adott pozíciót.
-    const byAssetId = await readLocationByAssetId(asset.assetId);
-    if (byAssetId) {
-      lines.push('medialib(fajlnev): nem futott');
-    } else {
-      lines.push(...describeMetadataLookup(await lookupLocationByMetadata(asset)));
-    }
-
-    return lines.join('\n');
-  } catch (err) {
-    return `hiba: ${err instanceof Error ? err.message : String(err)}`;
-  }
 }
 
 function toPendingPhoto(
@@ -306,10 +205,6 @@ export async function pickFromGallery(): Promise<PendingPhoto | null> {
 
   const asset = result.assets[0];
   const exif = await resolveExif(asset);
-
-  // IDEIGLENES DIAGNOSZTIKA – törölhető, ha a galéria GPS-problémája tisztázódott.
-  // A kiválasztás menetét nem befolyásolja.
-  Alert.alert('Diagnosztika', await describePick(asset));
 
   const needsLocation = exif.latitude == null || exif.longitude == null;
   const deviceLocation = needsLocation ? await getCurrentCoordinates() : null;
