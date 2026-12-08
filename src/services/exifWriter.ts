@@ -129,14 +129,13 @@ export function parseExifObject(exif: PiexifObject): FileExif {
 }
 
 /**
- * Visszaolvassa a fájlban tárolt EXIF-et. Soha nem dob hibát; null, ha a fájl
- * nem JPEG, az atob nem elérhető, vagy az olvasás hibára futott.
+ * Visszaolvassa a fájlban tárolt EXIF-et. Soha nem dob hibát; null, ha az atob
+ * nem elérhető, vagy az olvasás hibára futott.
  */
 export async function readExifFromFile(fileUri: string): Promise<FileExif | null> {
   try {
-    const lowered = fileUri.toLowerCase();
-    if (!lowered.endsWith('.jpg') && !lowered.endsWith('.jpeg')) return null;
-
+    // Olvasáskor szándékosan nem vizsgálunk kiterjesztést: a picker cache-példánya
+    // gyakran nem hordoz felismerhetőt. Nem JPEG esetén a load dob, és null-t adunk.
     if (typeof atob === 'undefined') return null;
 
     const base64 = await new File(fileUri).base64();
