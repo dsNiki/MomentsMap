@@ -87,6 +87,7 @@ export function LocationPicker({ initialCoordinate, onCancel, onConfirm }: Locat
       <MapView
         style={styles.map}
         provider={PROVIDER_GOOGLE}
+        mapType="terrain"
         initialRegion={initialRegion}
         onPress={handleMapPress}
       >
