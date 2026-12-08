@@ -64,23 +64,45 @@ function parseDateTime(exif: Record<string, unknown>): string | null {
 }
 
 function parseLatitude(exif: Record<string, unknown>): number | null {
-  const coords = exif['GPSLatitude'];
-  const ref = exif['GPSLatitudeRef'];
-
-  const decimal = dmsToDecimal(coords);
-  if (decimal === null) return null;
-
-  return ref === 'S' ? -decimal : decimal;
+  return parseCoordinate(exif['GPSLatitude'], exif['GPSLatitudeRef'], 'S');
 }
 
 function parseLongitude(exif: Record<string, unknown>): number | null {
-  const coords = exif['GPSLongitude'];
-  const ref = exif['GPSLongitudeRef'];
+  return parseCoordinate(exif['GPSLongitude'], exif['GPSLongitudeRef'], 'W');
+}
 
-  const decimal = dmsToDecimal(coords);
+/**
+ * Egy GPS koordináta normalizálása tizedes fokra.
+ *
+ * Android (expo-image-picker) már tizedes fokot ad vissza, iOS DMS tömböt.
+ * Ha van referencia tag, az a hiteles: abszolút értékből számolunk előjelet,
+ * így a már előjeles Android-érték nem lesz kétszer negálva.
+ */
+function parseCoordinate(coords: unknown, ref: unknown, negativeRef: 'S' | 'W'): number | null {
+  const decimal = coordinateToDecimal(coords);
   if (decimal === null) return null;
 
-  return ref === 'W' ? -decimal : decimal;
+  if (ref === 'N' || ref === 'S' || ref === 'E' || ref === 'W') {
+    const magnitude = Math.abs(decimal);
+    return ref === negativeRef ? -magnitude : magnitude;
+  }
+
+  return decimal;
+}
+
+function coordinateToDecimal(coords: unknown): number | null {
+  if (coords === null || coords === undefined) return null;
+
+  if (Array.isArray(coords)) return dmsToDecimal(coords);
+
+  if (typeof coords === 'number') return isFinite(coords) ? coords : null;
+
+  if (typeof coords === 'string') {
+    const parsed = parseFloat(coords);
+    return isNaN(parsed) ? null : parsed;
+  }
+
+  return null;
 }
 
 function parseBearing(exif: Record<string, unknown>): number | null {

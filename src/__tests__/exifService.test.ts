@@ -96,14 +96,34 @@ describe('exifService', () => {
       );
     });
 
-    it('returns null for a missing or too-short array', () => {
+    it('returns null for a missing or too-short array, but accepts a plain decimal', () => {
       expect(raw({ GPSLatitudeRef: 'N' }).latitude).toBeNull();
       expect(raw({ GPSLatitude: [47, 29] }).latitude).toBeNull();
-      expect(raw({ GPSLatitude: 47.4979 }).latitude).toBeNull();
+      expect(raw({ GPSLatitude: 47.4979 }).latitude).toBeCloseTo(47.4979, 4);
     });
 
     it('returns null when a DMS part is not numeric', () => {
       expect(raw({ GPSLatitude: [47, 'eszak', 52.44] }).latitude).toBeNull();
+    });
+
+    it('keeps a plain decimal positive for N and negates it for S', () => {
+      expect(raw({ GPSLatitude: 47.4979, GPSLatitudeRef: 'N' }).latitude).toBeCloseTo(47.4979, 4);
+      expect(raw({ GPSLatitude: 47.4979, GPSLatitudeRef: 'S' }).latitude).toBeCloseTo(-47.4979, 4);
+    });
+
+    it('does not double-negate an already signed decimal', () => {
+      expect(raw({ GPSLatitude: -47.4979, GPSLatitudeRef: 'S' }).latitude).toBeCloseTo(-47.4979, 4);
+      expect(raw({ GPSLatitude: -47.4979, GPSLatitudeRef: 'N' }).latitude).toBeCloseTo(47.4979, 4);
+    });
+
+    it('parses a decimal supplied as a numeric string', () => {
+      expect(raw({ GPSLatitude: '47.4979', GPSLatitudeRef: 'N' }).latitude).toBeCloseTo(47.4979, 4);
+      expect(raw({ GPSLatitude: 'eszak' }).latitude).toBeNull();
+    });
+
+    it('keeps the value sign when no reference tag is present', () => {
+      expect(raw({ GPSLatitude: -47.4979 }).latitude).toBeCloseTo(-47.4979, 4);
+      expect(raw({ GPSLatitude: 47.4979 }).latitude).toBeCloseTo(47.4979, 4);
     });
   });
 
@@ -134,6 +154,28 @@ describe('exifService', () => {
 
     it('returns null when a DMS part is not numeric', () => {
       expect(raw({ GPSLongitude: [19, 2, 'masodperc'] }).longitude).toBeNull();
+    });
+
+    it('keeps a plain decimal positive for E and negates it for W', () => {
+      expect(raw({ GPSLongitude: 19.0402, GPSLongitudeRef: 'E' }).longitude).toBeCloseTo(
+        19.0402,
+        4,
+      );
+      expect(raw({ GPSLongitude: 19.0402, GPSLongitudeRef: 'W' }).longitude).toBeCloseTo(
+        -19.0402,
+        4,
+      );
+    });
+
+    it('does not double-negate an already signed decimal', () => {
+      expect(raw({ GPSLongitude: -19.0402, GPSLongitudeRef: 'W' }).longitude).toBeCloseTo(
+        -19.0402,
+        4,
+      );
+    });
+
+    it('keeps the value sign when no reference tag is present', () => {
+      expect(raw({ GPSLongitude: -19.0402 }).longitude).toBeCloseTo(-19.0402, 4);
     });
   });
 
