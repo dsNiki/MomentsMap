@@ -179,6 +179,40 @@ describe('exifService', () => {
     });
   });
 
+  describe('zeroed-out coordinate pair', () => {
+    it('treats a 0,0 pair as missing, with and without reference tags', () => {
+      const withRefs = raw({
+        GPSLatitude: 0,
+        GPSLatitudeRef: 'N',
+        GPSLongitude: 0,
+        GPSLongitudeRef: 'E',
+      });
+      expect(withRefs.latitude).toBeNull();
+      expect(withRefs.longitude).toBeNull();
+
+      const withoutRefs = raw({ GPSLatitude: [0, 0, 0], GPSLongitude: [0, 0, 0] });
+      expect(withoutRefs.latitude).toBeNull();
+      expect(withoutRefs.longitude).toBeNull();
+    });
+
+    it('keeps a single zero when the other coordinate is a real value', () => {
+      const parsed = raw({ GPSLatitude: 0, GPSLatitudeRef: 'N', GPSLongitude: 19.0402 });
+      expect(parsed.latitude).toBe(0);
+      expect(parsed.longitude).toBeCloseTo(19.0402, 4);
+    });
+
+    it('passes real decimal coordinates through unchanged', () => {
+      const parsed = raw({
+        GPSLatitude: 47.4979,
+        GPSLatitudeRef: 'N',
+        GPSLongitude: 19.0402,
+        GPSLongitudeRef: 'E',
+      });
+      expect(parsed.latitude).toBeCloseTo(47.4979, 4);
+      expect(parsed.longitude).toBeCloseTo(19.0402, 4);
+    });
+  });
+
   describe('bearing', () => {
     it('passes a number through, rounded to 2 decimals', () => {
       expect(raw({ GPSImgDirection: 270.5 }).bearing).toBe(270.5);

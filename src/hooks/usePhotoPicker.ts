@@ -23,33 +23,77 @@ function exifDateToIso(raw: string): string | null {
 }
 
 /**
+ * A médiakönyvtár a legmegbízhatóbb GPS-forrás: Androidon a picker másolatából kinullázott
+ * koordinátát is visszaadja, mert az ACCESS_MEDIA_LOCATION engedélyt tényleg felhasználja.
+ * Soha nem dob hibát.
+ */
+async function readLocationFromMediaLibrary(
+  assetId: string | null | undefined,
+): Promise<Coordinate | null> {
+  if (!assetId) return null;
+
+  try {
+    const location = await new MediaLibrary.Asset(assetId).getLocation();
+    if (!location) return null;
+    if (location.latitude === 0 && location.longitude === 0) return null;
+
+    return { latitude: location.latitude, longitude: location.longitude };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A fájl az elsődleges EXIF-forrás: az expo-image-picker Androidon nem adja vissza
  * a GPS-t az exif objektumban, ezért a piexifjs-szel olvasott fájlértékek töltik ki
- * a picker által nem szolgáltatott mezőket.
+ * a picker által nem szolgáltatott mezőket. Ha a koordináta még így is hiányzik,
+ * a médiakönyvtár a harmadik forrás.
  */
 async function resolveExif(asset: ImagePicker.ImagePickerAsset): Promise<ExifData> {
   const fromPicker = readExif(asset.exif as Record<string, unknown> | null | undefined);
-  const fromFile = await readExifFromFile(asset.uri);
-  if (!fromFile) return fromPicker;
-
   const merged: ExifData = { ...fromPicker };
 
-  // Koordináta csak párban értelmes
-  const coordinatesMissing = merged.latitude == null || merged.longitude == null;
-  if (coordinatesMissing && fromFile.latitude != null && fromFile.longitude != null) {
-    merged.latitude = fromFile.latitude;
-    merged.longitude = fromFile.longitude;
+  const fromFile = await readExifFromFile(asset.uri);
+  if (fromFile) {
+    // Koordináta csak párban értelmes
+    const coordinatesMissing = merged.latitude == null || merged.longitude == null;
+    if (coordinatesMissing && fromFile.latitude != null && fromFile.longitude != null) {
+      merged.latitude = fromFile.latitude;
+      merged.longitude = fromFile.longitude;
+    }
+
+    if (merged.bearing == null && fromFile.bearing != null) {
+      merged.bearing = fromFile.bearing;
+    }
+
+    if (merged.createdAt == null && fromFile.dateTimeOriginal != null) {
+      merged.createdAt = exifDateToIso(fromFile.dateTimeOriginal);
+    }
   }
 
-  if (merged.bearing == null && fromFile.bearing != null) {
-    merged.bearing = fromFile.bearing;
-  }
-
-  if (merged.createdAt == null && fromFile.dateTimeOriginal != null) {
-    merged.createdAt = exifDateToIso(fromFile.dateTimeOriginal);
+  if (merged.latitude == null || merged.longitude == null) {
+    const fromMediaLibrary = await readLocationFromMediaLibrary(asset.assetId);
+    if (fromMediaLibrary) {
+      merged.latitude = fromMediaLibrary.latitude;
+      merged.longitude = fromMediaLibrary.longitude;
+    }
   }
 
   return merged;
+}
+
+/** IDEIGLENES DIAGNOSZTIKA – a médiakönyvtár válaszát nyersen mutatja, a hibát is. */
+async function describeMediaLibraryLocation(assetId: string | null | undefined): Promise<string> {
+  if (!assetId) return 'medialib: nincs assetId';
+
+  try {
+    const location = await new MediaLibrary.Asset(assetId).getLocation();
+    return location === null
+      ? 'medialib: null'
+      : `medialib: lat=${location.latitude} lon=${location.longitude}`;
+  } catch (err) {
+    return `medialib: hiba: ${err instanceof Error ? err.message : String(err)}`;
+  }
 }
 
 /**
@@ -83,6 +127,9 @@ export async function describePick(asset: ImagePicker.ImagePickerAsset): Promise
         : `fajl: lat=${fromFile.latitude} lon=${fromFile.longitude} ` +
             `dir=${fromFile.bearing} dt=${fromFile.dateTimeOriginal}`,
     );
+
+    lines.push(`assetId: ${asset.assetId == null ? '-' : asset.assetId.slice(-24)}`);
+    lines.push(await describeMediaLibraryLocation(asset.assetId));
 
     return lines.join('\n');
   } catch (err) {

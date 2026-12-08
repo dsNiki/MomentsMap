@@ -35,10 +35,15 @@ export function readExif(rawExif: Record<string, unknown> | null | undefined): E
     return EMPTY_EXIF;
   }
 
+  const latitude = parseLatitude(rawExif);
+  const longitude = parseLongitude(rawExif);
+  // Android a galériából visszaadott másolatban kinullázza a GPS tageket: a 0,0 pár hiányzó adat.
+  const zeroedOut = latitude === 0 && longitude === 0;
+
   return {
     createdAt: parseDateTime(rawExif),
-    latitude: parseLatitude(rawExif),
-    longitude: parseLongitude(rawExif),
+    latitude: zeroedOut ? null : latitude,
+    longitude: zeroedOut ? null : longitude,
     bearing: parseBearing(rawExif),
     aperture: parseAperture(rawExif),
     shutterSpeed: parseShutterSpeed(rawExif),

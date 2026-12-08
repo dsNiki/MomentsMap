@@ -114,6 +114,8 @@ export function parseExifObject(exif: PiexifObject): FileExif {
 
   const latitude = dmsToDecimal(gps[GPSIFD.GPSLatitude], gps[GPSIFD.GPSLatitudeRef], 'S');
   const longitude = dmsToDecimal(gps[GPSIFD.GPSLongitude], gps[GPSIFD.GPSLongitudeRef], 'W');
+  // Android a galériából visszaadott másolatban kinullázza a GPS tageket: a 0,0 pár hiányzó adat.
+  const zeroedOut = latitude === 0 && longitude === 0;
 
   const direction = gps[GPSIFD.GPSImgDirection];
   const bearing = Array.isArray(direction) ? rationalToNumber(direction as [number, number]) : null;
@@ -121,8 +123,8 @@ export function parseExifObject(exif: PiexifObject): FileExif {
   const rawDate = exifIfd[ExifIFD.DateTimeOriginal] ?? zeroth[ImageIFD.DateTime];
 
   return {
-    latitude,
-    longitude,
+    latitude: zeroedOut ? null : latitude,
+    longitude: zeroedOut ? null : longitude,
     bearing,
     dateTimeOriginal: typeof rawDate === 'string' ? rawDate : null,
   };

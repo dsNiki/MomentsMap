@@ -179,6 +179,35 @@ describe('exifWriter', () => {
       expect(parsed.longitude).toBeNull();
     });
 
+    it('treats a zeroed-out 0,0 coordinate pair as missing', () => {
+      const parsed = parseExifObject({
+        GPS: {
+          [GPSIFD.GPSLatitude]: [
+            [0, 1],
+            [0, 1],
+            [0, 100],
+          ],
+          [GPSIFD.GPSLatitudeRef]: 'N',
+          [GPSIFD.GPSLongitude]: [
+            [0, 1],
+            [0, 1],
+            [0, 100],
+          ],
+          [GPSIFD.GPSLongitudeRef]: 'E',
+        },
+      });
+
+      expect(parsed.latitude).toBeNull();
+      expect(parsed.longitude).toBeNull();
+    });
+
+    it('keeps a single zero coordinate when the other one is a real value', () => {
+      const parsed = parseExifObject(buildExif(data({ latitude: 0, longitude: 19.0402 })));
+
+      expect(parsed.latitude).toBe(0);
+      expect(parsed.longitude).toBeCloseTo(19.0402, 4);
+    });
+
     it('returns a null bearing when the denominator is zero', () => {
       const parsed = parseExifObject({ GPS: { [GPSIFD.GPSImgDirection]: [27050, 0] } });
       expect(parsed.bearing).toBeNull();
