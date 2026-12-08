@@ -11,7 +11,8 @@ import { Coordinate, getCurrentCoordinates } from '@/services/locationService';
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ['images'],
-  quality: 1,
+  // `quality` szándékosan nincs beállítva: bármilyen érték újrakódolásra kényszeríti
+  // a pickert, ami eldobja az EXIF metaadatokat.
   exif: true,
 };
 
