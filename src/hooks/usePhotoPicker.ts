@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import { router } from 'expo-router';
 import { useContext } from 'react';
-import { Alert } from 'react-native';
+import { Alert, PermissionsAndroid, Platform } from 'react-native';
 
 import { PendingPhoto, PendingPhotoContext } from '@/context/PendingPhotoContext';
 import { ExifData, readExif } from '@/services/exifService';
@@ -103,11 +103,19 @@ export async function pickFromGallery(): Promise<PendingPhoto | null> {
   }
 
   try {
-    // Androidon ez nyitja meg a nem kiszűrt helyadatokat; megtagadása csak a GPS-adatot
-    // érinti, a kiválasztást nem akadályozhatja.
+    // A médiaolvasási engedélynek előbb meg kell lennie, különben az ACCESS_MEDIA_LOCATION
+    // kérése értelmezhetetlen.
     await MediaLibrary.requestPermissionsAsync();
   } catch {
     // szándékosan elnyelve
+  }
+
+  if (Platform.OS === 'android') {
+    try {
+      await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_MEDIA_LOCATION);
+    } catch {
+      // szándékosan elnyelve
+    }
   }
 
   const result = await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);

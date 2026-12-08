@@ -1,11 +1,11 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import * as MediaLibrary from 'expo-media-library';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   Alert,
   Linking,
+  PermissionsAndroid,
   Platform,
   Pressable,
   ScrollView,
@@ -55,37 +55,51 @@ const PERMISSION_LABELS: Record<PermissionKind, { title: string; purpose: string
   camera: { title: 'Kamera', purpose: 'Fényképek készítéséhez' },
   media: { title: 'Galéria', purpose: 'Meglévő képek beolvasásához' },
   location: { title: 'Helyadatok', purpose: 'A fotók térképre helyezéséhez' },
-  mediaLocation: { title: 'Média helyadat', purpose: 'Galériás képek GPS-adatának olvasásához' },
+  mediaLocation: {
+    title: 'Média helyadat',
+    purpose: 'Ezzel olvasható ki a galériás képek GPS-adata',
+  },
 };
 
-/** A 'mediaLocation' sor az expo-media-library engedélye: Androidon ez adja az ACCESS_MEDIA_LOCATION-t. */
 const PERMISSION_KINDS: PermissionKind[] =
   Platform.OS === 'android'
     ? ['camera', 'media', 'location', 'mediaLocation']
     : ['camera', 'media', 'location'];
 
 async function readPermission(kind: PermissionKind): Promise<PermissionRow> {
+  if (kind === 'mediaLocation') {
+    if (Platform.OS !== 'android') return { granted: false, canAskAgain: true };
+    const granted = await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.ACCESS_MEDIA_LOCATION,
+    );
+    return { granted, canAskAgain: true };
+  }
+
   const result =
     kind === 'camera'
       ? await ImagePicker.getCameraPermissionsAsync()
       : kind === 'media'
         ? await ImagePicker.getMediaLibraryPermissionsAsync()
-        : kind === 'location'
-          ? await Location.getForegroundPermissionsAsync()
-          : await MediaLibrary.getPermissionsAsync();
+        : await Location.getForegroundPermissionsAsync();
 
   return { granted: result.granted, canAskAgain: result.canAskAgain };
 }
 
 async function requestPermission(kind: PermissionKind): Promise<PermissionRow> {
+  if (kind === 'mediaLocation') {
+    if (Platform.OS !== 'android') return { granted: false, canAskAgain: true };
+    const outcome = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.ACCESS_MEDIA_LOCATION,
+    );
+    return { granted: outcome === 'granted', canAskAgain: outcome !== 'never_ask_again' };
+  }
+
   const result =
     kind === 'camera'
       ? await ImagePicker.requestCameraPermissionsAsync()
       : kind === 'media'
         ? await ImagePicker.requestMediaLibraryPermissionsAsync()
-        : kind === 'location'
-          ? await Location.requestForegroundPermissionsAsync()
-          : await MediaLibrary.requestPermissionsAsync();
+        : await Location.requestForegroundPermissionsAsync();
 
   return { granted: result.granted, canAskAgain: result.canAskAgain };
 }
