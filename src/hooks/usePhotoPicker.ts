@@ -52,6 +52,44 @@ async function resolveExif(asset: ImagePicker.ImagePickerAsset): Promise<ExifDat
   return merged;
 }
 
+/**
+ * IDEIGLENES DIAGNOSZTIKA – törölhető, ha a galéria GPS-problémája tisztázódott.
+ *
+ * Megmutatja, mit ad vissza külön-külön a picker és a fájlból visszaolvasott EXIF,
+ * hogy ne tippelni kelljen, melyik forrás hiányos. Soha nem dob hibát.
+ */
+export async function describePick(asset: ImagePicker.ImagePickerAsset): Promise<string> {
+  try {
+    const lines: string[] = [
+      `uri: ${asset.uri.slice(-44)}`,
+      `mime: ${asset.mimeType ?? '-'}`,
+      `meret: ${asset.fileSize ?? '-'}`,
+    ];
+
+    if (asset.exif == null) {
+      lines.push('picker exif: nincs');
+    } else {
+      const keys = Object.keys(asset.exif);
+      const gpsKeys = keys.filter(key => key.startsWith('GPS'));
+      lines.push(
+        `picker exif: ${keys.length} kulcs, ${gpsKeys.length > 0 ? gpsKeys.join(',') : 'GPS nincs'}`,
+      );
+    }
+
+    const fromFile = await readExifFromFile(asset.uri);
+    lines.push(
+      fromFile === null
+        ? 'fajl: null'
+        : `fajl: lat=${fromFile.latitude} lon=${fromFile.longitude} ` +
+            `dir=${fromFile.bearing} dt=${fromFile.dateTimeOriginal}`,
+    );
+
+    return lines.join('\n');
+  } catch (err) {
+    return `hiba: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
 function toPendingPhoto(
   asset: ImagePicker.ImagePickerAsset,
   exif: ExifData,
@@ -124,6 +162,11 @@ export async function pickFromGallery(): Promise<PendingPhoto | null> {
 
   const asset = result.assets[0];
   const exif = await resolveExif(asset);
+
+  // IDEIGLENES DIAGNOSZTIKA – törölhető, ha a galéria GPS-problémája tisztázódott.
+  // A kiválasztás menetét nem befolyásolja.
+  Alert.alert('Diagnosztika', await describePick(asset));
+
   const needsLocation = exif.latitude == null || exif.longitude == null;
   const deviceLocation = needsLocation ? await getCurrentCoordinates() : null;
 
