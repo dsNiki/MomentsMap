@@ -14,7 +14,13 @@ const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   // `quality` szándékosan nincs beállítva: bármilyen érték újrakódolásra kényszeríti
   // a pickert, ami eldobja az EXIF metaadatokat.
   exif: true,
+  // Androidon a rendszerszintű fotóválasztó nem ad MediaStore azonosítót, így nincs mihez
+  // kérni a GPS-t a médiakönyvtárból. A legacy (MediaStore-alapú) választó viszont ad assetId-t.
+  legacy: true,
 };
+
+/** Hány legfrissebb képet nézünk át, amikor assetId nélkül kell megtalálni a bejegyzést. */
+const METADATA_SCAN_LIMIT = 300;
 
 /** "2024:06:15 14:32:00" → "2024-06-15T14:32:00"; érvénytelen bemenetre null. */
 function exifDateToIso(raw: string): string | null {
@@ -27,20 +33,85 @@ function exifDateToIso(raw: string): string | null {
  * koordinátát is visszaadja, mert az ACCESS_MEDIA_LOCATION engedélyt tényleg felhasználja.
  * Soha nem dob hibát.
  */
-async function readLocationFromMediaLibrary(
+async function readLocationByAssetId(
   assetId: string | null | undefined,
 ): Promise<Coordinate | null> {
   if (!assetId) return null;
 
   try {
-    const location = await new MediaLibrary.Asset(assetId).getLocation();
-    if (!location) return null;
-    if (location.latitude === 0 && location.longitude === 0) return null;
-
-    return { latitude: location.latitude, longitude: location.longitude };
+    return await readLocationOfMediaLibraryId(assetId);
   } catch {
     return null;
   }
+}
+
+/** A 0,0 pár hiányzó adatot jelent, nem a Guineai-öblöt. */
+async function readLocationOfMediaLibraryId(id: string): Promise<Coordinate | null> {
+  const location = await new MediaLibrary.Asset(id).getLocation();
+  if (!location) return null;
+  if (location.latitude === 0 && location.longitude === 0) return null;
+
+  return { latitude: location.latitude, longitude: location.longitude };
+}
+
+/** A fájlnév-alapú keresés részletei – a diagnosztika is ezt jeleníti meg. */
+type MetadataLookup = {
+  coordinate: Coordinate | null;
+  scanned: number | null;
+  matched: boolean;
+  error: string | null;
+};
+
+/**
+ * Tartalék út, ha a picker nem adott assetId-t: a médiakönyvtár legfrissebb képei között
+ * fájlnév, annak híján méret alapján keresjük meg a bejegyzést. Több találatból a
+ * legfrissebb nyer. Soha nem dob hibát.
+ */
+async function lookupLocationByMetadata(
+  asset: ImagePicker.ImagePickerAsset,
+): Promise<MetadataLookup> {
+  try {
+    const entries = await new MediaLibrary.Query()
+      .eq(MediaLibrary.AssetField.MEDIA_TYPE, MediaLibrary.MediaType.IMAGE)
+      .orderBy({ key: MediaLibrary.AssetField.CREATION_TIME, ascending: false })
+      .limit(METADATA_SCAN_LIMIT)
+      .exeForMetadata();
+
+    const byFileName =
+      asset.fileName == null ? undefined : entries.find(e => e.filename === asset.fileName);
+
+    const match =
+      byFileName ??
+      entries.find(entry => entry.width === asset.width && entry.height === asset.height);
+
+    if (!match) {
+      return { coordinate: null, scanned: entries.length, matched: false, error: null };
+    }
+
+    return {
+      coordinate: await readLocationOfMediaLibraryId(match.id),
+      scanned: entries.length,
+      matched: true,
+      error: null,
+    };
+  } catch (err) {
+    return {
+      coordinate: null,
+      scanned: null,
+      matched: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/** Először az assetId, és csak ha az nincs vagy nem adott pozíciót, akkor a fájlnév-keresés. */
+async function readLocationFromMediaLibrary(
+  asset: ImagePicker.ImagePickerAsset,
+): Promise<Coordinate | null> {
+  const byAssetId = await readLocationByAssetId(asset.assetId);
+  if (byAssetId) return byAssetId;
+
+  return (await lookupLocationByMetadata(asset)).coordinate;
 }
 
 /**
@@ -72,7 +143,7 @@ async function resolveExif(asset: ImagePicker.ImagePickerAsset): Promise<ExifDat
   }
 
   if (merged.latitude == null || merged.longitude == null) {
-    const fromMediaLibrary = await readLocationFromMediaLibrary(asset.assetId);
+    const fromMediaLibrary = await readLocationFromMediaLibrary(asset);
     if (fromMediaLibrary) {
       merged.latitude = fromMediaLibrary.latitude;
       merged.longitude = fromMediaLibrary.longitude;
@@ -84,16 +155,32 @@ async function resolveExif(asset: ImagePicker.ImagePickerAsset): Promise<ExifDat
 
 /** IDEIGLENES DIAGNOSZTIKA – a médiakönyvtár válaszát nyersen mutatja, a hibát is. */
 async function describeMediaLibraryLocation(assetId: string | null | undefined): Promise<string> {
-  if (!assetId) return 'medialib: nincs assetId';
+  if (!assetId) return 'medialib(assetId): nincs assetId';
 
   try {
     const location = await new MediaLibrary.Asset(assetId).getLocation();
     return location === null
-      ? 'medialib: null'
-      : `medialib: lat=${location.latitude} lon=${location.longitude}`;
+      ? 'medialib(assetId): null'
+      : `medialib(assetId): lat=${location.latitude} lon=${location.longitude}`;
   } catch (err) {
-    return `medialib: hiba: ${err instanceof Error ? err.message : String(err)}`;
+    return `medialib(assetId): hiba: ${err instanceof Error ? err.message : String(err)}`;
   }
+}
+
+/** IDEIGLENES DIAGNOSZTIKA – a fájlnév-alapú tartalék keresés menetét mutatja. */
+function describeMetadataLookup(lookup: MetadataLookup): string[] {
+  if (lookup.error !== null) {
+    return [`medialib(fajlnev): hiba: ${lookup.error}`];
+  }
+
+  const lines = [`medialib: ${lookup.scanned} bejegyzes`];
+  const coordinate = lookup.coordinate;
+  lines.push(
+    `medialib(fajlnev): talalat=${lookup.matched ? 'igen' : 'nem'} ` +
+      `lat=${coordinate?.latitude ?? '-'} lon=${coordinate?.longitude ?? '-'}`,
+  );
+
+  return lines;
 }
 
 /**
@@ -107,7 +194,9 @@ export async function describePick(asset: ImagePicker.ImagePickerAsset): Promise
     const lines: string[] = [
       `uri: ${asset.uri.slice(-44)}`,
       `mime: ${asset.mimeType ?? '-'}`,
-      `meret: ${asset.fileSize ?? '-'}`,
+      `fajlmeret: ${asset.fileSize ?? '-'}`,
+      `fileName: ${asset.fileName ?? '-'}`,
+      `meret: ${asset.width}x${asset.height}`,
     ];
 
     if (asset.exif == null) {
@@ -130,6 +219,14 @@ export async function describePick(asset: ImagePicker.ImagePickerAsset): Promise
 
     lines.push(`assetId: ${asset.assetId == null ? '-' : asset.assetId.slice(-24)}`);
     lines.push(await describeMediaLibraryLocation(asset.assetId));
+
+    // A keresés a valódi sorrendet követi: csak akkor fut, ha az assetId nem adott pozíciót.
+    const byAssetId = await readLocationByAssetId(asset.assetId);
+    if (byAssetId) {
+      lines.push('medialib(fajlnev): nem futott');
+    } else {
+      lines.push(...describeMetadataLookup(await lookupLocationByMetadata(asset)));
+    }
 
     return lines.join('\n');
   } catch (err) {
