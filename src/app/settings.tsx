@@ -1,10 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import * as MediaLibrary from 'expo-media-library';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   Alert,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,7 +35,7 @@ import { ExportFormat, exportPhotos } from '@/services/exportService';
 const CLUSTER_COLOR_KEY = 'clusterColor';
 const DEFAULT_CLUSTER_COLOR = '#E53935';
 
-type PermissionKind = 'camera' | 'media' | 'location';
+type PermissionKind = 'camera' | 'media' | 'location' | 'mediaLocation';
 
 interface PermissionRow {
   granted: boolean;
@@ -46,13 +48,21 @@ const UNKNOWN_PERMISSIONS: PermissionState = {
   camera: { granted: false, canAskAgain: true },
   media: { granted: false, canAskAgain: true },
   location: { granted: false, canAskAgain: true },
+  mediaLocation: { granted: false, canAskAgain: true },
 };
 
 const PERMISSION_LABELS: Record<PermissionKind, { title: string; purpose: string }> = {
   camera: { title: 'Kamera', purpose: 'Fényképek készítéséhez' },
   media: { title: 'Galéria', purpose: 'Meglévő képek beolvasásához' },
   location: { title: 'Helyadatok', purpose: 'A fotók térképre helyezéséhez' },
+  mediaLocation: { title: 'Média helyadat', purpose: 'Galériás képek GPS-adatának olvasásához' },
 };
+
+/** A 'mediaLocation' sor az expo-media-library engedélye: Androidon ez adja az ACCESS_MEDIA_LOCATION-t. */
+const PERMISSION_KINDS: PermissionKind[] =
+  Platform.OS === 'android'
+    ? ['camera', 'media', 'location', 'mediaLocation']
+    : ['camera', 'media', 'location'];
 
 async function readPermission(kind: PermissionKind): Promise<PermissionRow> {
   const result =
@@ -60,7 +70,9 @@ async function readPermission(kind: PermissionKind): Promise<PermissionRow> {
       ? await ImagePicker.getCameraPermissionsAsync()
       : kind === 'media'
         ? await ImagePicker.getMediaLibraryPermissionsAsync()
-        : await Location.getForegroundPermissionsAsync();
+        : kind === 'location'
+          ? await Location.getForegroundPermissionsAsync()
+          : await MediaLibrary.getPermissionsAsync();
 
   return { granted: result.granted, canAskAgain: result.canAskAgain };
 }
@@ -71,7 +83,9 @@ async function requestPermission(kind: PermissionKind): Promise<PermissionRow> {
       ? await ImagePicker.requestCameraPermissionsAsync()
       : kind === 'media'
         ? await ImagePicker.requestMediaLibraryPermissionsAsync()
-        : await Location.requestForegroundPermissionsAsync();
+        : kind === 'location'
+          ? await Location.requestForegroundPermissionsAsync()
+          : await MediaLibrary.requestPermissionsAsync();
 
   return { granted: result.granted, canAskAgain: result.canAskAgain };
 }
@@ -101,19 +115,23 @@ export default function SettingsScreen() {
 
       (async () => {
         try {
-          const [rows, stored, camera, media, location] = await Promise.all([
+          const [rows, stored, permissionRows] = await Promise.all([
             getAllCategories(),
             getSetting(CLUSTER_COLOR_KEY),
-            readPermission('camera'),
-            readPermission('media'),
-            readPermission('location'),
+            Promise.all(PERMISSION_KINDS.map(kind => readPermission(kind))),
           ]);
 
           if (cancelled) return;
 
           setCategories(rows);
           setClusterColor(stored ?? DEFAULT_CLUSTER_COLOR);
-          setPermissions({ camera, media, location });
+          setPermissions(current => {
+            const next = { ...current };
+            PERMISSION_KINDS.forEach((kind, index) => {
+              next[kind] = permissionRows[index];
+            });
+            return next;
+          });
         } catch {
           // A képernyő üres listával is használható marad
         }
@@ -377,7 +395,7 @@ export default function SettingsScreen() {
           </ThemedText>
           <View style={[styles.titleRule, { backgroundColor: colors.backgroundSelected }]} />
 
-          {(['camera', 'media', 'location'] as PermissionKind[]).map(kind => (
+          {PERMISSION_KINDS.map(kind => (
             <View key={kind} style={styles.section}>
               <View style={styles.row}>
                 <View style={styles.rowName}>

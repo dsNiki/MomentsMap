@@ -5,7 +5,8 @@ import { useContext } from 'react';
 import { Alert } from 'react-native';
 
 import { PendingPhoto, PendingPhotoContext } from '@/context/PendingPhotoContext';
-import { readExif } from '@/services/exifService';
+import { ExifData, readExif } from '@/services/exifService';
+import { readExifFromFile } from '@/services/exifWriter';
 import { Coordinate, getCurrentCoordinates } from '@/services/locationService';
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
@@ -14,15 +15,52 @@ const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   exif: true,
 };
 
+/** "2024:06:15 14:32:00" → "2024-06-15T14:32:00"; érvénytelen bemenetre null. */
+function exifDateToIso(raw: string): string | null {
+  const normalized = raw.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3').replace(' ', 'T');
+  return isNaN(Date.parse(normalized)) ? null : normalized;
+}
+
+/**
+ * A fájl az elsődleges EXIF-forrás: az expo-image-picker Androidon nem adja vissza
+ * a GPS-t az exif objektumban, ezért a piexifjs-szel olvasott fájlértékek töltik ki
+ * a picker által nem szolgáltatott mezőket.
+ */
+async function resolveExif(asset: ImagePicker.ImagePickerAsset): Promise<ExifData> {
+  const fromPicker = readExif(asset.exif as Record<string, unknown> | null | undefined);
+  const fromFile = await readExifFromFile(asset.uri);
+  if (!fromFile) return fromPicker;
+
+  const merged: ExifData = { ...fromPicker };
+
+  // Koordináta csak párban értelmes
+  const coordinatesMissing = merged.latitude == null || merged.longitude == null;
+  if (coordinatesMissing && fromFile.latitude != null && fromFile.longitude != null) {
+    merged.latitude = fromFile.latitude;
+    merged.longitude = fromFile.longitude;
+  }
+
+  if (merged.bearing == null && fromFile.bearing != null) {
+    merged.bearing = fromFile.bearing;
+  }
+
+  if (merged.createdAt == null && fromFile.dateTimeOriginal != null) {
+    merged.createdAt = exifDateToIso(fromFile.dateTimeOriginal);
+  }
+
+  return merged;
+}
+
 function toPendingPhoto(
   asset: ImagePicker.ImagePickerAsset,
+  exif: ExifData,
   deviceLocation: Coordinate | null = null,
 ): PendingPhoto {
   return {
     uri: asset.uri,
     width: asset.width,
     height: asset.height,
-    exif: readExif(asset.exif as Record<string, unknown> | null | undefined),
+    exif,
     deviceLocation,
   };
 }
@@ -44,11 +82,11 @@ export async function pickFromCamera(): Promise<PendingPhoto | null> {
   if (result.canceled) return null;
 
   const asset = result.assets[0];
-  const exif = readExif(asset.exif as Record<string, unknown> | null | undefined);
+  const exif = await resolveExif(asset);
   const needsLocation = exif.latitude == null || exif.longitude == null;
   const deviceLocation = needsLocation ? await getCurrentCoordinates() : null;
 
-  return toPendingPhoto(asset, deviceLocation);
+  return toPendingPhoto(asset, exif, deviceLocation);
 }
 
 /** Galéria megnyitása engedélykéréssel. Megszakítás vagy elutasítás esetén null. */
@@ -76,11 +114,11 @@ export async function pickFromGallery(): Promise<PendingPhoto | null> {
   if (result.canceled) return null;
 
   const asset = result.assets[0];
-  const exif = readExif(asset.exif as Record<string, unknown> | null | undefined);
+  const exif = await resolveExif(asset);
   const needsLocation = exif.latitude == null || exif.longitude == null;
   const deviceLocation = needsLocation ? await getCurrentCoordinates() : null;
 
-  return toPendingPhoto(asset, deviceLocation);
+  return toPendingPhoto(asset, exif, deviceLocation);
 }
 
 /**
