@@ -7,6 +7,12 @@
     "icon": "./assets/images/icon.png",
     "scheme": "momentsmap",
     "userInterfaceStyle": "automatic",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7bc328cf-8455-4135-afd2-7176fb40be66"
+    },
     "ios": {
       "icon": "./assets/images/icon.png"
     },
