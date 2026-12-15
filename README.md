@@ -11,7 +11,6 @@ Expo SDK 57 · React Native 0.86 · TypeScript · SQLite
 ## Tartalom
 
 - [Mit tud](#mit-tud)
-- [Képernyőképek](#képernyőképek)
 - [Indulás](#indulás)
 - [Projektstruktúra](#projektstruktúra)
 - [Adatmodell](#adatmodell)
@@ -51,16 +50,6 @@ Expo SDK 57 · React Native 0.86 · TypeScript · SQLite
 - Beállítások: kategóriák és színeik, klaszterszín, kiemelőszín, engedélyek állapota
 - Export GeoJSON és CSV formátumban
 - Teljesen offline működés, szerver nélkül
-
----
-
-## Képernyőképek
-
-A képek helye: `docs/screenshots/`. Tedd be őket, és hivatkozz rájuk innen.
-
-| Térkép | Lista | Felvitel | Beállítások |
-|---|---|---|---|
-| ![Térkép](docs/screenshots/map.png) | ![Lista](docs/screenshots/list.png) | ![Felvitel](docs/screenshots/add.png) | ![Beállítások](docs/screenshots/settings.png) |
 
 ---
 
