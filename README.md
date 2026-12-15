@@ -6,6 +6,11 @@ Nyomkövetés alapú fotóböngésző Androidra: a fényképeket a saját GPS-ko
 
 Expo SDK 57 · React Native 0.86 · TypeScript · SQLite
 
+## Telepítés
+
+A kész APK a [Releases](https://github.com/dsNiki/MomentsMap/releases) oldalról tölthető le.
+Telepítés előtt engedélyezni kell az ismeretlen forrásból származó alkalmazásokat.
+
 ---
 
 ## Tartalom
